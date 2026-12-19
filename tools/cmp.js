@@ -4,7 +4,8 @@ const {chromium}=require('playwright');
  for(const [f,out] of [['/tmp/cmp/old.html','/tmp/cmp/a.png'],['/tmp/cmp/new.html','/tmp/cmp/b.png']]){
   const p=await b.newPage({viewport:{width:520,height:620},deviceScaleFactor:2});
   p.on('pageerror',e=>console.log('ERR',f,e.message));
-  await p.goto('file://'+f);await p.waitForTimeout(700);
+  await p.goto('file://'+f);await p.waitForTimeout(700);await p.evaluate(()=>{if(scene===SCENE.START){scene=SCENE.BUILD;buildUI();}});  // skip the start page: these test the Original
+ 
   await p.evaluate(()=>{
     unlockPoints=20;
     ship.cockpit=0;ship.body=0;ship.wings=1;ship.engine=1;ship.theme=0;

@@ -3,7 +3,8 @@ const {chromium}=require('playwright');
  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'});
  const p=await b.newPage({viewport:{width:430,height:860},deviceScaleFactor:2});
  const errs=[];p.on('pageerror',e=>errs.push('ERR '+e.message));
- await p.goto('file://'+require('path').resolve(__dirname,'../index.html'));
+ await p.goto('file://'+require('path').resolve(__dirname,'../index.html'));await p.evaluate(()=>{if(scene===SCENE.START){scene=SCENE.BUILD;buildUI();}});  // skip the start page: these test the Original
+ 
  await p.waitForTimeout(500);
  const rows=await p.evaluate(()=>{
   const out=[];

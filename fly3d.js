@@ -132,6 +132,59 @@ export function createFlight(canvas,data){
     bg.background=new T.Color(S.bg);}
   setSky(0);
 
+  /* ---- a destination, when the game names one ----
+     Build It flies from planet to planet, so the one you are heading for hangs
+     ahead and swells as the gems come in. Drawn last in the deep-space pass, so
+     the stars and nebula sit behind it and the whole field passes in front.
+     The original game passes no planet and this stays hidden. */
+  const planetTex=new Map();
+  function planetTexture(P){
+    const key=P.name||P.a;let tx=planetTex.get(key);if(tx)return tx;
+    const S=512,R=S*0.27,cx=S/2,cy=S/2,c=document.createElement('canvas');c.width=c.height=S;
+    const g=c.getContext('2d');
+    const ring=(a0,a1,alpha)=>{g.save();g.translate(cx,cy);g.rotate(-0.28);
+      g.strokeStyle=P.a;g.globalAlpha=alpha;g.lineWidth=R*0.16;
+      g.beginPath();g.ellipse(0,0,R*1.6,R*0.42,0,a0,a1);g.stroke();
+      g.strokeStyle=P.c;g.globalAlpha=alpha*0.7;g.lineWidth=R*0.06;
+      g.beginPath();g.ellipse(0,0,R*1.86,R*0.5,0,a0,a1);g.stroke();g.restore();};
+    const halo=g.createRadialGradient(cx,cy,R*0.9,cx,cy,R*1.35);
+    halo.addColorStop(0,P.a+'66');halo.addColorStop(1,P.a+'00');
+    g.fillStyle=halo;g.fillRect(0,0,S,S);
+    if(P.ring)ring(Math.PI,Math.PI*2,0.85);                // the far half, behind the planet
+    const gr=g.createRadialGradient(cx-R*0.38,cy-R*0.38,R*0.05,cx,cy,R);
+    gr.addColorStop(0,P.a);gr.addColorStop(0.5,P.c);gr.addColorStop(1,P.b);
+    g.fillStyle=gr;g.beginPath();g.arc(cx,cy,R,0,7);g.fill();
+    g.save();g.beginPath();g.arc(cx,cy,R,0,7);g.clip();
+    const nb=P.bands||4;g.fillStyle=P.b;g.globalAlpha=P.bands?0.28:0.2;
+    for(let i=0;i<nb;i++)g.fillRect(cx-R,cy-R*0.8+i*R*1.6/nb,R*2,R*(P.bands?0.12:0.13));
+    if(P.spot){g.globalAlpha=0.9;g.fillStyle=P.spot;g.beginPath();g.ellipse(cx+R*0.3,cy+R*0.32,R*0.22,R*0.12,0,0,7);g.fill();}
+    if(P.craters){g.globalAlpha=0.28;g.fillStyle=P.b;
+      for(let i=0;i<7;i++){const a=i*2.4,d=0.25+0.5*((i*37)%10)/10;
+        g.beginPath();g.arc(cx+Math.cos(a)*R*d,cy+Math.sin(a)*R*d*0.9,R*(0.07+0.05*(i%3)),0,7);g.fill();}}
+    // the night side
+    g.globalAlpha=1;const sh=g.createRadialGradient(cx-R*0.5,cy-R*0.5,R*0.4,cx-R*0.2,cy-R*0.2,R*1.6);
+    sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,10,0.55)');
+    g.fillStyle=sh;g.fillRect(cx-R,cy-R,R*2,R*2);g.restore();
+    if(P.ring)ring(0,Math.PI,1);                           // the near half, in front
+    tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;planetTex.set(key,tx);return tx;
+  }
+  const planet=new T.Sprite(new T.SpriteMaterial({transparent:true,depthTest:false,depthWrite:false}));
+  planet.renderOrder=10;planet.visible=false;bg.add(planet);
+  const _pd=new T.Vector3();
+  function setPlanet(P){
+    if(!P){planet.visible=false;return;}
+    const tx=planetTexture(P);
+    if(planet.material.map!==tx){planet.material.map=tx;planet.material.needsUpdate=true;}
+    planet.visible=true;
+    // ahead and high: about a fifth of the way down the screen
+    const tv=Math.tan(bgCam.fov*Math.PI/360),D=3000;
+    _pd.set(0,tv*0.58,-1).normalize().multiplyScalar(D).applyEuler(bgCam.rotation);
+    planet.position.copy(_pd);
+    const k=Math.max(0,Math.min(1,P.k||0)),rPx=16+k*k*Math.min(W,H)*0.30;
+    const diam=(2*rPx/H)*2*D*tv;                           // pixels on screen -> world units at D
+    planet.scale.setScalar(diam/0.54);
+  }
+
   /* ---- what lives on the field ---- */
   let W=1,H=1;
   const toWorld=(x,y,o)=>o.set(x-W/2,0,(y-H/2)/SE);
@@ -217,6 +270,7 @@ export function createFlight(canvas,data){
       cam.left=-W/2;cam.right=W/2;cam.top=H/2;cam.bottom=-H/2;cam.updateProjectionMatrix();
       bgCam.aspect=W/H;bgCam.updateProjectionMatrix();}
     if(st.sky!==undefined)setSky(st.sky);
+    setPlanet(st.planet||null);
     // the camera carries the shake, so the whole field shakes together
     cam.position.set(st.shakeX||0,1000*SE,1000*CE-(st.shakeY||0)/SE);
     cam.lookAt(st.shakeX||0,0,-(st.shakeY||0)/SE);

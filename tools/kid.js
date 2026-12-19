@@ -25,7 +25,8 @@ const run=async(url,label)=>{
  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'});
  const p=await b.newPage({viewport:{width:430,height:860},deviceScaleFactor:1});
  p.on('pageerror',e=>console.log('ERR',e.message));
- await p.goto(url);await p.waitForTimeout(400);
+ await p.goto(url);await p.waitForTimeout(400);await p.evaluate(()=>{if(scene===SCENE.START){scene=SCENE.BUILD;buildUI();}});  // skip the start page: these test the Original
+ 
  await p.evaluate(POLICY);
  const rows=await p.evaluate(()=>{
   unlockPoints=10;

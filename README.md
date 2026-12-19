@@ -10,6 +10,32 @@ then set off for a planet and unlock more parts.
 Everything is one self-contained `index.html`. No build step, no
 dependencies, no server — open the file in a browser and it runs.
 
+## Two ways to play
+
+A start page offers **Star Forge Original** (pick finished parts, build,
+fly -- unchanged) and **Star Forge Build It** (`buildit.js`), where you make
+every part yourself:
+
+- **The chain:** raw materials -> tools -> ship parts -> one ship -> fly it.
+  Recipes follow real logic (magnet + copper wire = motor; motor + propeller
+  = thruster), and each finished item pops up a one-line "how it works" fact,
+  read aloud.
+- **Building:** the recipe card shows faded shadows of the pieces that go in.
+  Drag (or tap) the matching piece from the bin onto each shadow; the last one
+  snaps the new item out with a pop. No Continue button. Stuck for five
+  seconds and the right piece wiggles.
+- **Every item is a few bricks**, and a ship part looks the same on the card
+  as it does bolted onto the ship. Parts still to make stand on the ship as
+  see-through blue bricks.
+- **Planets:** Earth -> Moon -> Mars -> Jupiter -> Saturn -> Neptune. The
+  flight between them is the Original's flight. Each world hands over new
+  materials (ice and titanium on the Moon, rusty dust and dry ice on Mars,
+  lightning and hydrogen at Jupiter, ring ice at Saturn) that unlock the next
+  trip's recipes. Progress is saved in the browser.
+
+Build It plugs into the Original through a single `ALT` hook object in
+`index.html` that is `null` whenever the Original is being played.
+
 ## How it's put together
 
 The ships are not drawn as pictures. They're assembled from bricks placed
@@ -171,6 +197,10 @@ node rate.js .     # measures crystal collection rate, for sizing the goal
 node defense.js    # every defence option destroys rocks and can end a boss
 node sheet.js out.png wings   # renders a contact sheet of one slot
 node spin2.js      # measures how smoothly the model rotates
+# Build It needs http (module imports fail on file://):
+#   python3 -m http.server 8123   (from the repo root)
+node buildit.js http://localhost:8123/ .   # start page, drag/hint/pop, all five trips, crash, save
+node itemsheet.js items.png                # a picture of every Build It item
 ```
 
 `bot.js` is the useful one. It plays with a simple dodge-and-collect policy;

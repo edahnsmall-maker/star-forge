@@ -6,7 +6,8 @@ const {chromium,devices}=require('playwright');const path=require('path');
   const c=await b.newContext({...d, hasTouch:true, isMobile:true});
   const p=await c.newPage();
   const errs=[];p.on('pageerror',e=>errs.push(e.message));
-  await p.goto('file://'+path.resolve(__dirname,'../index.html'));
+  await p.goto('file://'+path.resolve(__dirname,'../index.html'));await p.evaluate(()=>{if(scene===SCENE.START){scene=SCENE.BUILD;buildUI();}});  // skip the start page: these test the Original
+ 
   await p.waitForTimeout(800);
   const out={};
   // does the UI fit, and is the launch button reachable?

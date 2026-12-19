@@ -4,7 +4,8 @@ const {chromium}=require('playwright');
  const p=await b.newPage({viewport:{width:430,height:860},deviceScaleFactor:1});
  const errs=[];p.on('pageerror',e=>errs.push('PAGEERROR '+e.message));
  p.on('console',m=>{if(m.type()==='error')errs.push('CONSOLE '+m.text());});
- await p.goto('file://'+require('path').resolve(__dirname,'../index.html'));
+ await p.goto('file://'+require('path').resolve(__dirname,'../index.html'));await p.evaluate(()=>{if(scene===SCENE.START){scene=SCENE.BUILD;buildUI();}});  // skip the start page: these test the Original
+ 
  await p.waitForTimeout(500);
  const log=[];
  // 1. every slot cycles without error, in both directions

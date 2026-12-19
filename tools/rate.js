@@ -5,7 +5,8 @@ const POLICY=require('fs').readFileSync(process.argv[2]+'/bot.js','utf8')
  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'});
  const p=await b.newPage({viewport:{width:430,height:860},deviceScaleFactor:1});
  p.on('pageerror',e=>console.log('ERR',e.message));
- await p.goto('file://'+require('path').resolve(__dirname,'../index.html'));
+ await p.goto('file://'+require('path').resolve(__dirname,'../index.html'));await p.evaluate(()=>{if(scene===SCENE.START){scene=SCENE.BUILD;buildUI();}});  // skip the start page: these test the Original
+ 
  await p.waitForTimeout(400);await p.evaluate(POLICY);
  const rows=await p.evaluate(()=>{
   unlockPoints=10;const out=[];

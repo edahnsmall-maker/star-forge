@@ -180,6 +180,26 @@
   .card .cd{font-weight:500;font-size:12px}
   .hint{font-weight:500;font-size:14px}
   .def{font-weight:600}
+  /* ---- the start page: two ways to play ---- */
+  .start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:clamp(10px,2.4vh,22px);padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));overflow:hidden}
+  .start .logo{font-size:clamp(30px,8.5vw,56px);text-align:center}
+  .modes{display:flex;gap:clamp(12px,2.5vw,22px);justify-content:center;align-items:stretch;flex-wrap:wrap;width:100%}
+  .mode{position:relative;flex:0 1 330px;min-width:0;border:none;cursor:pointer;border-radius:26px;padding:10px 12px 16px;
+    background:#1C2E55;color:#fff;box-shadow:0 7px 0 #0C1630,0 14px 26px rgba(0,0,0,.45);transition:transform .08s;
+    display:flex;flex-direction:column;align-items:center;gap:2px}
+  .mode:active{transform:translateY(5px);box-shadow:0 2px 0 #0C1630}
+  .mode .art{display:block;width:100%;height:clamp(84px,24vh,190px)}
+  .mode .art img{width:100%;height:100%;object-fit:contain;display:block}
+  .mode .mt{font-size:clamp(20px,5.6vw,28px);font-weight:700;letter-spacing:.3px;line-height:1.05;
+    paint-order:stroke fill;-webkit-text-stroke:5px #0a1330;text-shadow:0 3px 0 #0a1330}
+  .mode .mt em{font-style:normal;color:var(--yel)}
+  .mode .ms{font-size:clamp(13px,3.6vw,16px);font-weight:600;color:#B9CBEA;margin-top:3px}
+  .mode.bi{background:linear-gradient(180deg,#2B4A9A,#1C2E55 70%);box-shadow:0 7px 0 #0C1630,0 0 0 3px var(--yel),0 14px 26px rgba(0,0,0,.45)}
+  .mode .tag{position:absolute;top:-9px;right:12px;background:var(--pink);color:#fff;font-size:13px;font-weight:700;
+    padding:4px 10px;border-radius:999px;box-shadow:0 2px 0 #9c1f4a;letter-spacing:.5px}
+  @media (max-aspect-ratio:1/1){.modes{flex-direction:column;align-items:center}.mode{flex:0 0 auto;width:min(340px,88vw)}}
+  .again{border:none;background:none;color:#8EA3C8;font-size:13px;font-weight:600;text-decoration:underline;cursor:pointer;padding:4px}
 </style>
 </head>
 <body>
@@ -194,7 +214,7 @@
 import('./build3d.js').then(m=>{window.__mkForge=m.createForge;
   dispatchEvent(new Event('forge3d'));
   return import('./fly3d.js').then(f=>{window.__mkFlight=f.createFlight;});})
-  .catch(e=>{window.__forgeErr=(e&&e.message)||String(e);});
+  .catch(e=>{window.__forgeErr=(e&&e.message)||String(e);dispatchEvent(new Event('forge3dfail'));});
 </script>
 <script>
 // A thrown error used to leave a blank canvas and no way to tell why.
@@ -1918,6 +1938,7 @@ const UNLOCK_STEPS=[0,0,0,0,1,2,3,4,5,6,7,8];
 })();
 
 function shipPieces(){
+ if(ALT)return ALT.pieces();
  const hull=ship.body>=0?BODIES[ship.body]:null;
  const hw=hull?hull.halfW:4,wy=hull?hull.wingY:2,
        dy=hull?hull.defY:4,dz=hull?hull.defZ:8.6,
@@ -1933,8 +1954,8 @@ function shipPieces(){
 }
 function shipSprite(yaw,ss,dof,rough){
  const q=Math.round(yaw*YAWQ)/YAWQ;
- return sprite('s'+[ship.cockpit,ship.wings,ship.body,ship.engine,ship.tail,
-   ship.defense,ship.pilot,ship.theme].join(',')+'_'+q.toFixed(3)+'_'+ss+(dof?'_d':''),
+ return sprite('s'+(ALT?ALT.key():[ship.cockpit,ship.wings,ship.body,ship.engine,ship.tail,
+   ship.defense,ship.pilot,ship.theme].join(','))+'_'+q.toFixed(3)+'_'+ss+(dof?'_d':''),
    shipPieces(),THEMES[ship.theme],q,ss,dof,rough);
 }
 // exactly the device pixels one model unit will occupy, so drawImage maps
@@ -2010,13 +2031,13 @@ function flySprite(roll,s){
 function drawFlyShip(x,y,s,t,roll){
  const sp=flySprite(roll,s);if(!sp)return false;
  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
- if(t>0&&ship.engine>=0){const cr=Math.cos(roll),sr=Math.sin(roll),pal=THEMES[ship.theme];
-   for(const n of ENGINES[ship.engine].nozzles){
+ if(t>0&&shipNozzles().length){const cr=Math.cos(roll),sr=Math.sin(roll),pal=THEMES[ship.theme];
+   for(const n of shipNozzles()){
      const wx=n.x*STUD,wy=n.y*PLATE-CY,rx=wx*cr-wy*sr,ry=wx*sr+wy*cr;
      const q=prj([rx,ry,n.z*STUD-CZ],1,0),q2=prj([rx,ry,(n.z+6)*STUD-CZ],1,0);
      let dx=q2[0]-q[0],dy=q2[1]-q[1];const m=Math.hypot(dx,dy);
      if(m<0.001){dx=0;dy=1;}else{dx/=m;dy/=m;}
-     thruster(ctx,q[0],q[1],dx,dy,n.r,t,pal,n.x*7.3+n.z*1.7);}}
+     thruster(ctx,q[0],q[1],dx,dy,n.r,t,n.pal||pal,n.x*7.3+n.z*1.7);}}
  ctx.drawImage(sp.cv,sp.ox,sp.oy,sp.w,sp.h);
  ctx.restore();return true;
 }
@@ -2029,15 +2050,15 @@ function drawShip(c,x,y,s,t=0.6,yaw=0,dof,rough){
  const sp=shipSprite(yaw,bakeSS(s*(rough?0.5:1),rough?0.8:1.5),dof,rough),pal=THEMES[ship.theme];
  if(sp.empty)return;
  c.save();c.translate(x,y);c.scale(s,s);
- if(t>0&&ship.engine>=0){const cs=Math.cos(yaw),sn=Math.sin(yaw);
-   for(const n of ENGINES[ship.engine].nozzles){
+ if(t>0&&shipNozzles().length){const cs=Math.cos(yaw),sn=Math.sin(yaw);
+   for(const n of shipNozzles()){
      const q=prj([n.x*STUD,n.y*PLATE-CY,n.z*STUD-CZ],cs,sn);
      // one step further back tells us which way "out of the nozzle" points
      const q2=prj([n.x*STUD,n.y*PLATE-CY,(n.z+6)*STUD-CZ],cs,sn);
      let dx=q2[0]-q[0],dy=q2[1]-q[1];
      const m=Math.hypot(dx,dy);
      if(m<0.001){dx=0;dy=1;}else{dx/=m;dy/=m;}
-     thruster(c,q[0],q[1],dx,dy,n.r,t,pal,n.x*7.3+n.z*1.7);}}
+     thruster(c,q[0],q[1],dx,dy,n.r,t,n.pal||pal,n.x*7.3+n.z*1.7);}}
  c.drawImage(sp.cv,sp.ox,sp.oy,sp.w,sp.h);
  c.restore();
 }
@@ -2116,9 +2137,13 @@ function plateSprite(yaw,ss){
    SCENES
    ======================================================================= */
 const SHOW_PAD=false;   // the green baseplate. Flip to bring it back.
-const BUILD_ID='b42';
-const SCENE={BUILD:0,LOADOUT:1,FLY:2};
-let scene=SCENE.BUILD;
+const BUILD_ID='b43';
+const SCENE={BUILD:0,LOADOUT:1,FLY:2,START:3,CRAFT:4};
+let scene=SCENE.START;
+/* Build It (buildit.js) flies through this same flight code. While it runs,
+   ALT holds its ship and its screens; in the original game ALT stays null and
+   none of the ALT branches below are ever taken. */
+let ALT=null;
 let uiBot=0;
 let uiTop=176;          // bottom of the wrapped tab block, measured after layout
 let level=1;const MAX_LEVEL=20;
@@ -2216,7 +2241,7 @@ const PLANETS=[
 ];
 const planetFor=lv=>PLANETS[(lv-1)%PLANETS.length];
 function drawPlanet(){
- const P=planetFor(level),pr=Math.min(1,fly.picked/fly.goal);
+ const P=ALT?ALT.planet():planetFor(level),pr=Math.min(1,fly.picked/fly.goal);
  const r=16+pr*pr*Math.min(W,H)*0.30;
  const cx=W*0.5,cy=H*0.21;
  ctx.save();ctx.globalAlpha=0.9;
@@ -2583,8 +2608,10 @@ function drawSparks(){
   ctx.restore();
   for(let i=sparks.length-1;i>=0;i--)if(sparks[i].life<=0)sparks.splice(i,1);
 }
-const forgeKey=()=>[ship.cockpit,ship.wings,ship.body,ship.engine,ship.tail,
+const forgeKey=()=>ALT?'alt:'+ALT.key():[ship.cockpit,ship.wings,ship.body,ship.engine,ship.tail,
   ship.defense,ship.pilot,ship.theme].join(',');
+// where the exhaust comes out; Build It's parts carry their own
+const shipNozzles=()=>ALT?ALT.nozzles():ship.engine>=0?ENGINES[ship.engine].nozzles:[];
 /* The forge is the expensive half of this screen, so when frames get long it
    gives up resolution before the UI does. Blitting a smaller buffer up to the
    band costs a kid's tablet far less than a sharp one it cannot keep up with,
@@ -2838,6 +2865,7 @@ function startMission(){
   gMax:3,gSinceGem:0,gFlash:0,
   powers:[],magnet:0,freeze:0,scythe:0,scytheId:0,scytheR:98,scytheDmg:2,od:0,eBolts:[],
   spitEvery:DIFF(level).spitEvery};
+ if(ALT)ALT.tune(fly);
  buildFlyUI();launchSound();
 }
 let touchSteer=0;
@@ -2852,7 +2880,7 @@ function buildFlyUI(){
    '<div class="hud-g"><div class="gemrow">💎 <span id="cz">'+fly.picked+' / '+fly.goal+'</span></div>'+
      '<div class="gbar"><i id="gbar" style="width:'+pct+'%"></i></div>'+
      '<div id="combo" class="combo"></div><div id="score" style="display:none"></div></div>'+
-   '<div class="hud-l"><span class="pill lv">LEVEL '+level+(isBossLevel(level)?' 👹':'')+'</span></div>'+
+   '<div class="hud-l"><span class="pill lv">'+(ALT?ALT.label():'LEVEL '+level+(isBossLevel(level)?' 👹':''))+'</span></div>'+
  '</div>'+
  '<div class="pe" id="zT" style="position:absolute;left:0;right:0;top:70px;bottom:0;touch-action:none"></div>'+
  (fly.dist<60?'<div class="steerhint">touch and drag to fly 👆</div>':'')+
@@ -3217,6 +3245,7 @@ function loseMission(){if(fly.over)return;fly.over=true;fly.win=false;fly.overT=
   hiScore=Math.max(hiScore,totalCrystals);hiCombo=Math.max(hiCombo,fly.maxCombo);
   loseSound();if(FL)FL.ship();spawnBurst(fly.shipX,fly.shipY,'#C91A09',FL?24:50);}
 function afterMission(){
+ if(ALT){ALT.after();return;}
  if(fly.win){
    if(level>=MAX_LEVEL){scene=SCENE.BUILD;level=1;unlockPoints=Math.max(unlockPoints,MAX_LEVEL);activeSlot=0;buildUI();return;}
    level++;unlockPoints++;
@@ -3236,6 +3265,7 @@ function drawFly(){
      showGL(true);
      F3.setShip(shipPieces(),THEMES[ship.theme],forgeKey());
      F3.frame({W,H,dpr:DPR||1,speed:fly.speed,sky:Math.floor((level-1)/3),shakeX:shx,shakeY:shy,
+       planet:ALT?Object.assign({k:Math.min(1,fly.picked/fly.goal)},ALT.planet()):null,
        rocks:fly.obstacles,gems:fly.gems,boss:fly.boss,rescues:fly.rescues,
        ship:{x:fly.shipX,y:fly.shipY,s:shipS,roll:-fly.tilt*1.6,vis:!blink&&!(fly.over&&!fly.win)}});
    }catch(e){FL_DEAD=true;FL=null;showGL(false);window.__oops&&console.error(e);}
@@ -3252,6 +3282,7 @@ function drawFly(){
    for(const s of stars){if(((s.z*3)|0)!==bk)continue;
      ctx.moveTo(s.x,s.y);ctx.lineTo(s.x,s.y+fly.speed*(1+s.z*2));}
    ctx.stroke();}
+ if(ALT)drawPlanet();
  }
  const TC=THEMES[ship.theme];
 
@@ -3382,6 +3413,7 @@ function unlockedNext(){                       // what winning this level opens
  return out;
 }
 function endUI(){
+ if(ALT){ALT.end();return;}
  const g='💎',win=fly.win,done=win&&level>=MAX_LEVEL;
  let body='';
  if(win){
@@ -3483,12 +3515,12 @@ function drawRock(o){
  ctx.restore();
 }
 function flames3D(t){
- if(ship.engine<0||!FL)return;const pal=THEMES[ship.theme],s=Math.min(W,H)/360*0.52;
- for(const n of ENGINES[ship.engine].nozzles){
+ if(!shipNozzles().length||!FL)return;const pal=THEMES[ship.theme],s=Math.min(W,H)/360*0.52;
+ for(const n of shipNozzles()){
    const a=FL.shipPoint(n.x*STUD,n.y*PLATE-CY,n.z*STUD-CZ),b=FL.shipPoint(n.x*STUD,n.y*PLATE-CY,(n.z+6)*STUD-CZ);
    if(!a||!b)continue;let dx=b[0]-a[0],dy=b[1]-a[1];const m=Math.hypot(dx,dy);
    if(m<0.001){dx=0;dy=1;}else{dx/=m;dy/=m;}
-   thruster(ctx,a[0],a[1],dx,dy,n.r*s,t,pal,n.x*7.3+n.z*1.7);}
+   thruster(ctx,a[0],a[1],dx,dy,n.r*s,t,n.pal||pal,n.x*7.3+n.z*1.7);}
 }
 function drawBossBar(b){
  ctx.save();ctx.translate(b.x,b.y);
@@ -3539,6 +3571,59 @@ function drawBoss(b){
 }
 
 
+/* ---------- the start page ----------
+   Two ways to play. ORIGINAL is the game exactly as it was: picking it drops
+   you on the same build screen it always opened on. BUILD IT is the crafting
+   mode in buildit.js. Each card shows a ship from its own mode. */
+const START_ART={};
+function startArt(kind){
+ if(START_ART[kind])return START_ART[kind];
+ const f=thumbForge();
+ // no 3D yet (still loading) or none at all (old phone, opened as a file)
+ const flat=!f&&(TFORGE_DEAD||window.__forgeErr);
+ if(!f&&!flat)return '';
+ let ps;
+ if(kind==='orig'){
+   const keep=Object.assign({},ship);
+   Object.assign(ship,{body:0,wings:0,cockpit:0,engine:0,defense:0,pilot:0,theme:0});
+   ps=shipPieces();Object.assign(ship,keep);
+ }else ps=window.BuildIt?BuildIt.preview():[];
+ if(!ps.length)return '';
+ if(flat){
+   const sp=sprite('start_'+kind,ps,THEMES[0],0.72,1.5,true,false);if(!sp||sp.empty)return '';
+   const cv=document.createElement('canvas');cv.width=600;cv.height=380;const g=cv.getContext('2d');
+   const sc=Math.min(560/sp.w,340/sp.h);
+   g.translate(300,190);g.scale(sc,sc);g.translate(-(sp.ox+sp.w/2),-(sp.oy+sp.h/2));
+   g.drawImage(sp.cv,sp.ox,sp.oy,sp.w,sp.h);
+   return START_ART[kind]=cv.toDataURL();
+ }
+ try{f.setShip(ps,THEMES[0]);f.yaw=0.72;f.pitch=0.42;f.zoom=1.08;f.render(300,190,2,0);
+   START_ART[kind]=f.renderer.domElement.toDataURL();}catch(e){return '';}
+ return START_ART[kind];
+}
+function showStart(){
+ ALT=null;scene=SCENE.START;
+ const img=k=>{const u=startArt(k);return u?'<img src="'+u+'" alt="">':'';};
+ const bi=window.BuildIt?BuildIt.status():null;
+ ui.innerHTML='<div class="start">'+
+   '<div class="logo">⚡ STAR <em>FORGE</em></div>'+
+   '<div class="modes">'+
+    '<button id="mOrig" class="mode pe"><span class="art">'+img('orig')+'</span>'+
+      '<span class="mt">STAR FORGE <em>ORIGINAL</em></span><span class="ms">Pick parts, build, fly!</span></button>'+
+    '<button id="mBuild" class="mode bi pe"><span class="tag">NEW</span><span class="art">'+img('bi')+'</span>'+
+      '<span class="mt">STAR FORGE <em>BUILD IT</em></span><span class="ms">'+
+      (bi&&bi.label?bi.label:'Make every part yourself!')+'</span></button>'+
+   '</div>'+
+   (bi&&bi.started?'<button id="mAgain" class="again pe">start Build It over</button>':'')+
+   '<div class="bid">'+BUILD_ID+'</div></div>';
+ document.getElementById('mOrig').onclick=()=>{tapSound();scene=SCENE.BUILD;buildUI();};
+ document.getElementById('mBuild').onclick=()=>{tapSound();if(window.BuildIt)BuildIt.enter();};
+ const ag=document.getElementById('mAgain');
+ if(ag)ag.onclick=()=>{if(confirm('Start Build It over from Earth? The ship you are building will be lost.')){
+   BuildIt.reset();showStart();}};
+}
+addEventListener('forge3d',()=>{if(scene===SCENE.START)showStart();});
+addEventListener('forge3dfail',()=>{if(scene===SCENE.START)showStart();});
 
 let acc=0,last=performance.now();const STEP=1000/60;
 let slowRun=0,fpsN=0,fpsT=0;
@@ -3565,10 +3650,13 @@ function loop(now){requestAnimationFrame(loop);
  catch(e){window.__oops('the game loop',e);}
  acc%=STEP;
  try{
-   if(scene===SCENE.FLY)drawFly();else{showGL(false);drawBuild();}
+   if(scene===SCENE.FLY)drawFly();
+   else if(scene===SCENE.CRAFT&&ALT){showGL(false);ALT.draw();}
+   else{showGL(false);drawBuild();}
  }catch(e){window.__oops(scene===SCENE.FLY?'flight':'the build screen',e);}
 }
-buildUI();requestAnimationFrame(loop);
+showStart();requestAnimationFrame(loop);
 </script>
+<script src="buildit.js"></script>
 </body>
 </html>

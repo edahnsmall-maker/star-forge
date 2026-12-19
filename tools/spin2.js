@@ -2,7 +2,8 @@ const {chromium}=require('playwright');
 (async()=>{
  const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'});
  const p=await b.newPage({viewport:{width:420,height:420},deviceScaleFactor:1});
- await p.goto('file://'+require('path').resolve(__dirname,'../index.html'));
+ await p.goto('file://'+require('path').resolve(__dirname,'../index.html'));await p.evaluate(()=>{if(scene===SCENE.START){scene=SCENE.BUILD;buildUI();}});  // skip the start page: these test the Original
+ 
  await p.waitForTimeout(400);
  const res=await p.evaluate(()=>{
   unlockPoints=10;ui.innerHTML='';
