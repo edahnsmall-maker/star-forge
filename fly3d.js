@@ -151,12 +151,25 @@ export function createFlight(canvas,data){
     halo.addColorStop(0,P.a+'66');halo.addColorStop(1,P.a+'00');
     g.fillStyle=halo;g.fillRect(0,0,S,S);
     if(P.ring)ring(Math.PI,Math.PI*2,0.85);                // the far half, behind the planet
+    if(P.tail){                                            // a comet: a glowing tail streaming away
+      g.save();g.translate(cx,cy);g.rotate(-0.55);
+      const tl=g.createLinearGradient(0,0,S*0.5,0);
+      tl.addColorStop(0,P.tail+'CC');tl.addColorStop(1,P.tail+'00');
+      g.fillStyle=tl;g.beginPath();g.moveTo(0,-R*0.85);g.lineTo(S*0.52,-R*1.9);g.lineTo(S*0.52,R*1.9);g.lineTo(0,R*0.85);
+      g.closePath();g.fill();g.restore();}
     const gr=g.createRadialGradient(cx-R*0.38,cy-R*0.38,R*0.05,cx,cy,R);
     gr.addColorStop(0,P.a);gr.addColorStop(0.5,P.c);gr.addColorStop(1,P.b);
     g.fillStyle=gr;g.beginPath();g.arc(cx,cy,R,0,7);g.fill();
     g.save();g.beginPath();g.arc(cx,cy,R,0,7);g.clip();
     const nb=P.bands||4;g.fillStyle=P.b;g.globalAlpha=P.bands?0.28:0.2;
-    for(let i=0;i<nb;i++)g.fillRect(cx-R,cy-R*0.8+i*R*1.6/nb,R*2,R*(P.bands?0.12:0.13));
+    if(!P.cont)for(let i=0;i<nb;i++)g.fillRect(cx-R,cy-R*0.8+i*R*1.6/nb,R*2,R*(P.bands?0.12:0.13));
+    if(P.cont){                                            // Earth: green land, white clouds
+      g.globalAlpha=0.95;g.fillStyle=P.cont;
+      for(const b of [[-0.35,-0.25,0.42,0.3,0.5],[0.3,0.15,0.3,0.42,-0.4],[-0.15,0.5,0.25,0.15,0.2],[0.45,-0.5,0.2,0.14,0.6]]){
+        g.beginPath();g.ellipse(cx+b[0]*R,cy+b[1]*R,b[2]*R,b[3]*R,b[4],0,7);g.fill();}
+      g.globalAlpha=0.6;g.fillStyle='#FFFFFF';
+      for(const b of [[-0.1,-0.62,0.5,0.07],[0.2,0.62,0.45,0.06],[-0.55,0.25,0.3,0.06]]){
+        g.beginPath();g.ellipse(cx+b[0]*R,cy+b[1]*R,b[2]*R,b[3]*R,-0.2,0,7);g.fill();}}
     if(P.spot){g.globalAlpha=0.9;g.fillStyle=P.spot;g.beginPath();g.ellipse(cx+R*0.3,cy+R*0.32,R*0.22,R*0.12,0,0,7);g.fill();}
     if(P.craters){g.globalAlpha=0.28;g.fillStyle=P.b;
       for(let i=0;i<7;i++){const a=i*2.4,d=0.25+0.5*((i*37)%10)/10;

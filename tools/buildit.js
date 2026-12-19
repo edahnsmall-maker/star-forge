@@ -28,7 +28,7 @@ const OUT=process.argv[3]||'.';
  await p.screenshot({path:OUT+'/bi-work0.png'});
  // a wrong piece bounces back
  const T=BuildIt=>0;
- const st=()=>p.evaluate(()=>{const s=BuildIt.test.state();return {trip:s.trip,step:s.step,phase:s.phase,parts:s.parts.slice(),bin:Object.assign({},s.bin)};});
+ const st=()=>p.evaluate(()=>{const s=BuildIt.test.state();return {ch:s.ch,trip:s.trip,step:s.step,phase:s.phase,parts:s.parts.slice(),bin:Object.assign({},s.bin)};});
  const center=async sel=>{const r=await (await p.$(sel)).boundingBox();return [r.x+r.width/2,r.y+r.height/2];};
  const drag=async(from,to)=>{const a=await center(from),c=await center(to);
    await p.mouse.move(a[0],a[1]);await p.mouse.down();
@@ -64,6 +64,12 @@ const OUT=process.argv[3]||'.';
    ok(await p.evaluate(()=>scene===SCENE.FLY),'trip '+(n+1)+' flying');
    await p.screenshot({path:OUT+'/bi-fly'+n+'.png'});
  };
+ const fly=async(n)=>{       // win the flight and land
+   await p.evaluate(()=>{fly.picked=fly.goal;fly.boss=null;winMission();});await p.waitForTimeout(1400);
+   await p.screenshot({path:OUT+'/bi-land'+n+'.png'});
+   return await st();
+ };
+ // chapter 1: Earth to Neptune
  for(let n=0;n<5;n++){
    await finishTrip(n);
    if(n===1){   // crash once: try again
@@ -72,23 +78,62 @@ const OUT=process.argv[3]||'.';
      await p.click('#biRetry');await p.waitForTimeout(600);
      ok(await p.evaluate(()=>scene===SCENE.FLY&&!fly.over),'TRY AGAIN flies again');
    }
-   await p.evaluate(()=>{fly.picked=fly.goal;fly.boss=null;winMission();});await p.waitForTimeout(1400);
-   await p.screenshot({path:OUT+'/bi-land'+n+'.png'});
-   s=await st();
+   s=await fly(n);
    if(n<4){
      ok(s.trip===n+1&&s.phase==='land','landed, trip '+s.trip);
      await p.click('#biOn');await p.waitForTimeout(800);
      ok(await p.evaluate(()=>scene===SCENE.CRAFT),'back in the workshop');
-   }else ok(s.phase==='done'&&!!await p.$('#biNew'),'made it to Neptune');
+   }else ok(s.phase==='done'&&!!await p.$('#biCh2'),'made it to Neptune, BUILD SHIP 2 offered');
  }
  // saved: home and back keeps progress
  await p.click('#biOut2');await p.waitForTimeout(500);
  ok(await p.evaluate(()=>scene===SCENE.START&&ALT===null),'home returns to the start page');
- const lbl=await p.evaluate(()=>document.querySelector('#mBuild').textContent);
- ok(/Neptune/.test(lbl),'start card remembers: '+lbl.replace(/\s+/g,' ').trim());
+ let lbl=await p.evaluate(()=>document.querySelector('#mBuild').textContent);
+ ok(/Ship 2 is waiting/.test(lbl),'start card remembers: '+lbl.replace(/\s+/g,' ').trim());
  await p.screenshot({path:OUT+'/bi-start2.png'});
- // the Original's settings were put back
  ok(await p.evaluate(()=>ship.body===-1&&ship.theme===0&&level===1),'Original settings restored');
+
+ // chapter 2, picked up from the saved game
+ await p.click('#mBuild');await p.waitForTimeout(900);
+ ok(!!await p.$('#biCh2'),'workshop offers BUILD SHIP 2');
+ await p.screenshot({path:OUT+'/bi-ch1done.png'});
+ await p.click('#biCh2');await p.waitForTimeout(1500);
+ ok(!!await p.$('.bi-kit #biOn'),'ship 2 intro with its new stuff');
+ await p.screenshot({path:OUT+'/bi-ch2intro.png'});
+ await p.click('#biOn');await p.waitForTimeout(900);
+ s=await st();
+ ok(s.trip===5&&s.step===0&&s.bin.zinc===3&&s.bin.diamond===1&&s.bin.hammer===1,'ship 2 bench, bin: '+JSON.stringify(s.bin));
+ await p.screenshot({path:OUT+'/bi-ch2work.png'});
+ // first ship 2 recipe by tapping: steel = iron + coal
+ await p.click('.bt[data-id="iron"]');await p.waitForTimeout(300);await p.click('.bt[data-id="coal"]');await p.waitForTimeout(2600);
+ s=await st();
+ ok(s.step===1&&s.bin.steel===1,'steel made by tapping');
+ for(let n=5;n<9;n++){
+   await finishTrip(n);
+   const f=await p.evaluate(()=>({lv:level,def:ship.defense>=0?DEFENSES[ship.defense].name:'',
+     hud:(document.querySelector('.def')||{}).textContent||'',pw:chosenPower,sh:fly.shield}));
+   log.push('     trip '+(n+1)+' flight: '+JSON.stringify(f));
+   if(n===6)ok(f.lv===6&&f.def==='Pulse'&&/FREEZE RAY/.test(f.hud),'boss trip has the freeze ray');
+   s=await fly(n);
+   if(n<8){
+     ok(s.trip===n+1&&s.phase==='land','landed, trip '+s.trip);
+     await p.click('#biOn');await p.waitForTimeout(800);
+   }else ok(s.phase==='done'&&!!await p.$('#biNew'),'made it home to Earth');
+ }
+ s=await st();
+ ok(Object.keys(s.bin).filter(k=>s.bin[k]>0).sort().join(',')==='hammer,solar,welder','only tools left: '+JSON.stringify(s.bin));
+ await p.click('#biOut2');await p.waitForTimeout(500);
+ lbl=await p.evaluate(()=>document.querySelector('#mBuild').textContent);
+ ok(/made it home/.test(lbl),'start card: '+lbl.replace(/\s+/g,' ').trim());
+
+ // a game saved by the previous build, sitting at Neptune, carries over
+ await p.evaluate(()=>localStorage.setItem('sf-buildit-v1',JSON.stringify({v:1,trip:5,step:0,bin:{hammer:1,solar:1},
+   parts:['hull','cockpit','thruster','rocket','wings','blaster','shield','supermagnet','booster'],phase:'done',fresh:[],saved:3})));
+ await p.reload();await p.waitForTimeout(900);
+ await p.click('#mBuild');await p.waitForTimeout(900);
+ ok(!!await p.$('#biCh2'),'an older save at Neptune gets BUILD SHIP 2');
+ await p.click('#biCh2');await p.waitForTimeout(600);await p.click('#biOn');await p.waitForTimeout(600);
+ s=await st();ok(s.ch===2&&s.parts.length===9&&s.bin.iron===7,'older save moved on to ship 2, ship 1 kept');
 
  // landscape phone
  await p.setViewportSize({width:860,height:400});

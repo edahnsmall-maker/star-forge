@@ -2137,7 +2137,7 @@ function plateSprite(yaw,ss){
    SCENES
    ======================================================================= */
 const SHOW_PAD=false;   // the green baseplate. Flip to bring it back.
-const BUILD_ID='b43';
+const BUILD_ID='b44';
 const SCENE={BUILD:0,LOADOUT:1,FLY:2,START:3,CRAFT:4};
 let scene=SCENE.START;
 /* Build It (buildit.js) flies through this same flight code. While it runs,
@@ -2876,7 +2876,7 @@ function buildFlyUI(){
  const D=ship.defense>=0?DEFENSES[ship.defense]:null;
  ui.innerHTML='<div class="hud">'+
    '<div class="hud-s"><div id="sz" class="shields">'+'🛡'.repeat(Math.max(0,fly.shield))+'</div>'+
-     (D?'<div class="def" style="color:'+D.col+'">'+D.name.toUpperCase()+'</div>':'')+'</div>'+
+     (D?'<div class="def" style="color:'+D.col+'">'+(ALT&&ALT.weapon?ALT.weapon():D.name).toUpperCase()+'</div>':'')+'</div>'+
    '<div class="hud-g"><div class="gemrow">💎 <span id="cz">'+fly.picked+' / '+fly.goal+'</span></div>'+
      '<div class="gbar"><i id="gbar" style="width:'+pct+'%"></i></div>'+
      '<div id="combo" class="combo"></div><div id="score" style="display:none"></div></div>'+

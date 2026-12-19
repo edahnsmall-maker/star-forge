@@ -32,6 +32,13 @@ every part yourself:
   materials (ice and titanium on the Moon, rusty dust and dry ice on Mars,
   lightning and hydrogen at Jupiter, ring ice at Saturn) that unlock the next
   trip's recipes. Progress is saved in the browser.
+- **Chapter 2: Ship 2.** Once ship 1 reaches Neptune, a bigger ship with two
+  pilots: big hull, bridge, ion engines, drill, freeze ray, battery pack,
+  robot arm, glow lights and landing legs, built with a new tool (the
+  welder) from a supply rocket's worth of new stuff (zinc, xenon gas and a
+  Neptune diamond). It flies on past Neptune: Pluto (nitrogen ice), a comet
+  (comet dust), an alien planet (glow crystal, bouncy goo), then home to
+  Earth. Ship 1 stays finished; saves from before chapter 2 carry straight on.
 
 Build It plugs into the Original through a single `ALT` hook object in
 `index.html` that is `null` whenever the Original is being played.
@@ -199,7 +206,8 @@ node sheet.js out.png wings   # renders a contact sheet of one slot
 node spin2.js      # measures how smoothly the model rotates
 # Build It needs http (module imports fail on file://):
 #   python3 -m http.server 8123   (from the repo root)
-node buildit.js http://localhost:8123/ .   # start page, drag/hint/pop, all five trips, crash, save
+node buildit.js http://localhost:8123/ .   # start page, drag/hint/pop, both ships' nine trips, crash, saves
+node itemsheet.js items.png http://localhost:8123/ ch2   # just what chapter 2 added
 node itemsheet.js items.png                # a picture of every Build It item
 ```
 

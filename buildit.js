@@ -162,6 +162,82 @@ for(const id in SHIP)ITEMS[id].model=SHIP[id];
 ITEMS.cockpit.front=true;ITEMS.propeller.yaw=0.35;ITEMS.thruster.yaw=2.4;ITEMS.glass.yaw=0.4;
 ITEMS.lightning.yaw=0.25;ITEMS.shield.yaw=-2.3;
 
+/* ---------- chapter 2: the big explorer ----------
+   Once ship 1 reaches Neptune, a second, bigger ship: two pilots, a drill,
+   a robot arm, a freeze ray, its own battery pack, and a welder to build it
+   with. Same frame as ship 1, nose at small z:
+     drill -11..-5 | bridge -5..5 | big hull 5..24 | ion engines 24..31 */
+const K2={grn:'#3BB54A',zinc:'#A9B8C8',zincL:'#CBD5DF',xe:'#B79CFF',dia:'#E8FBFF',n2:'#F1E6FF',
+ dust:'#7D746A',dustL:'#A3988B',glow:'#5CFF9A',goo:'#FF5FCF',gooL:'#FF9BE6',ion:'#3FA0FF',
+ steel:'#B7C3CF',steelD:'#8D9BA8',purple:'#5B2A86'};
+// an upright battery cell: green, a black band, a silver nub on top
+const battAt=(x,z,y,r)=>[CY(x,z,r,y,5,K2.grn,{n:14}),CY(x,z,r+0.03,y,0.8,K.black,{n:14}),
+  CY(x,z,r*0.8,y+5,0.4,K.silver,{n:12}),CY(x,z,0.3,y+5.4,0.7,K.silver,{n:8})];
+const SHIP2={
+ bighull:[B(-4,5,8,19,0,1,K.dgrey),B(-4,6,8,17,1,4,K.white),B(-4,5,8,1,1,5,K.dgrey),B(-4,23,8,1,1,5,K.dgrey),
+   B(-4,6,3,17,5,1,K.white),B(-1,6,2,17,5,1,K.org),B(1,6,3,17,5,1,K.white),
+   S(-5,7,1,15,0,4,'w',K.white),S(4,7,1,15,0,4,'e',K.white),
+   B(-3,21.5,1,1,6,1,K.red),B(2,21.5,1,1,6,1,K.red)],
+ bridge:[B(-3,-1,6,6,0,4,K.white),S(-3,-4,6,3,0,4,'n',K.white),B(-1.5,-5,3,1,0,3,K.dgrey),
+   B(-3.3,0,0.3,4,1.5,1.5,K.org,{studs:false}),B(3,0,0.3,4,1.5,1.5,K.org,{studs:false}),
+   S(-3,-0.5,6,2,4,4,'n',K.glass,GL),B(-3,1.5,6,3.5,4,4,K.glass,{r:'glass',studs:false}),
+   ...pilotAt(-1.3,3.2,4,PILOTS[0]),...pilotAt(1.3,3.2,4,PILOTS[1])],
+ ion:[B(-4,24,8,1,0,3,K.dgrey),...[-2.3,2.3].flatMap(x=>[ZT(x,0.9,1.25,24.6,5,K.silver),
+   ZT(x,0.9,1.3,25.6,0.5,K2.ion),ZT(x,0.9,1.3,27.4,0.5,K2.ion),
+   ZT(x,0.9,1.05,29.6,0.9,K.dgrey,{ts:1.25}),ZT(x,0.9,0.85,30.3,0.25,K.tblue,{r:'glass'})])],
+ drill:[ZT(0,0.6,1.0,-6.2,1.2,K.org),ZT(0,0.6,1.08,-5.6,0.3,K.dgrey),
+   ZT(0,0.6,0.1,-10.6,4.4,K.silver,{ts:8.5}),ZT(0,0.6,0.7,-7.4,0.35,K.dgrey,{n:10}),
+   ZT(0,0.6,0.45,-8.7,0.35,K.dgrey,{n:10}),ZT(0,0.6,0.06,-11.2,0.65,K2.dia,{r:'glass',ts:2.2,n:8})],
+ freeze:[B(-6.3,9,1.3,4,1,2,K.dgrey),ZT(-6.6,1.2,0.95,9.5,4.5,K2.n2),ZT(-6.6,1.2,1.0,10.3,0.4,K.tblue),
+   ZT(-6.6,1.2,1.0,12.6,0.4,K.tblue),ZT(-6.6,1.2,0.42,4,5.5,K.white,{n:12}),
+   ZT(-6.6,1.2,0.6,4.6,0.35,K.tblue,{r:'glass',n:12}),ZT(-6.6,1.2,0.6,5.6,0.35,K.tblue,{r:'glass',n:12}),
+   ZT(-6.6,1.2,0.5,3.4,0.6,K.ice,{r:'glass',ts:1.3})],
+ arm:[B(5,7,2.5,3,0,3,K.dgrey),CY(6.25,8.5,1.0,3,2,K.yel),CY(6.25,8.5,0.6,5,1.2,K.dgrey),
+   B(5.75,2.5,1,6.5,5.4,1.5,K.yel),CY(6.25,2.5,0.7,4.6,2.6,K.dgrey),B(5.75,-2.5,1,5,4.4,1.5,K.yel),
+   CY(6.25,-2.5,0.55,4,2.2,K.dgrey),B(5.2,-4.3,0.5,1.8,3.2,3,K.dgrey),B(6.8,-4.3,0.5,1.8,3.2,3,K.dgrey),
+   B(5.2,-3.2,2.1,0.7,3.6,2,K.dgrey)],
+ battpack:[B(-3,15,6,5,6,1,K.dgrey),B(-3,15,6,0.3,7,1.2,K.yel,{studs:false}),
+   ...[-2,0,2].flatMap(x=>battAt(x,17.5,7,0.85))],
+ lights:[...mirX([B(-4,-2.5,1,2.5,1,2,K.dgrey),ZT(-3.5,0.8,0.5,-3.6,1.1,K2.glow,{r:'glass',n:6,ts:1.25})])],
+ legs:[...[[-3.2,8],[3.2,8],[-3.2,21],[3.2,21]].flatMap(([x,z])=>[B(x-0.4,z-0.4,0.8,0.8,-4,4,K.dgrey),
+   B(x-0.6,z-0.6,1.2,1.2,-2.6,0.8,K.org),CY(x,z,0.95,-5.2,1.2,K2.goo,{n:12})])],
+};
+// an ion engine's glow is blue, and real ones glow blue too
+NOZZLES.ion=[-2.3,2.3].map(x=>({x,y:2.25,z:30.6,r:9,pal:{glow:'#5AB8FF',flame:'#F2FBFF',flame2:'#6FC4FF'}}));
+Object.assign(ITEMS,{
+ zinc:{name:'Zinc',kind:'raw',model:[B(-2,-1.5,4,3,0,1,K2.zinc),B(-1.8,-1.3,3.6,2.6,1,1,K2.zincL),B(-1.6,-1.1,3.2,2.2,2,1,K2.zinc)]},
+ xenon:{name:'Xenon gas',kind:'raw',model:[CY(0,0,1.2,0,1,K.dgrey,{n:16}),CY(0,0,1.1,1,6,K2.xe,{r:'glass',n:16}),
+   CY(0,0,0.55,2.5,3,'#8F6BFF',{n:12}),CY(0,0,1.25,7,1,K.dgrey,{n:16}),CY(0,0,0.4,8,1,K.silver,{n:10})]},
+ diamond:{name:'Diamond',kind:'raw',model:[B(-1,-1,2,2,0,1.5,K.black),CY(0,0,0.15,1.5,4,'#BFEFFF',{r:'glass',n:8,ts:13}),
+   CY(0,0,1.95,5.5,1.6,'#BFEFFF',{r:'glass',n:8,ts:0.55})]},
+ nitrogen:{name:'Nitrogen ice',kind:'raw',model:[B(-2,-1.5,4,3,0,3,K2.n2,GL),B(-1,-1,2,2,3,3,'#E3D3FF',GL),
+   B(1,0,1,1,3,2,K2.n2,GL),S(-2,-1.5,1,3,3,2,'w',K2.n2,GL)]},
+ dust:{name:'Comet dust',kind:'raw',model:[...pile(K2.dust,K2.dustL),B(0.6,0.6,0.4,0.4,2.6,0.4,K.white,{studs:false}),
+   B(-1.2,-0.4,0.4,0.4,1.6,0.4,K.white,{studs:false})]},
+ crystal:{name:'Glow crystal',kind:'raw',model:[B(-1.5,-1.5,3,3,0,2,K2.purple),CY(0,0,0.7,2,6,K2.glow,{r:'glass',n:6,ts:0.25}),
+   CY(0.9,0.6,0.45,2,4,K2.glow,{r:'glass',n:6,ts:0.25}),CY(-0.9,0.5,0.4,2,3.2,'#9BFFC5',{r:'glass',n:6,ts:0.25})]},
+ goo:{name:'Bouncy goo',kind:'raw',model:[CY(0,0,2.0,0,2.2,K2.goo,{n:18,ts:0.72,smooth:true}),
+   CY(0,0,1.4,2.2,1.4,K2.gooL,{n:16,ts:0.55,smooth:true}),CY(-0.6,-0.9,0.3,2.6,0.4,K.white,{n:8})]},
+ welder:{name:'Welder',kind:'tool',model:[B(-2.5,-1.5,3,3,0,4,K.org),B(-2.6,-1.1,0.1,2.2,1.2,2.2,K.dgrey,{studs:false}),
+   B(0.5,-0.45,2.6,0.9,1,1.4,K.dgrey),B(3.1,-0.25,0.9,0.5,1.3,0.8,K.silver,{studs:false}),
+   B(4.0,-0.2,0.4,0.4,1.4,0.6,K.yel,{studs:false})]},
+ steel:{name:'Steel',kind:'bit',model:[B(-3,-1,6,2,0,1,K2.steel),B(-3,-0.3,6,0.6,1,2.2,K2.steelD,{studs:false}),B(-3,-1,6,2,3.2,1,K2.steel)]},
+ battery:{name:'Battery',kind:'bit',model:battAt(0,0,0,1.1)},
+ drillbit:{name:'Drill bit',kind:'bit',model:[CY(0,0,1.1,0,1,K.dgrey,{n:12}),CY(0,0,0.9,1,6,K.silver,{n:12,ts:0.12}),
+   CY(0,0,0.78,2.4,0.4,K.dgrey,{n:10}),CY(0,0,0.55,4.0,0.4,K.dgrey,{n:10}),CY(0,0,0.15,7,0.9,K2.dia,{r:'glass',n:8,ts:0.3})]},
+ bighull:{name:'Big hull',kind:'part'},bridge:{name:'Bridge',kind:'part'},ion:{name:'Ion engine',kind:'part'},
+ drill:{name:'Drill',kind:'part'},freeze:{name:'Freeze ray',kind:'part'},arm:{name:'Robot arm',kind:'part'},
+ battpack:{name:'Battery pack',kind:'part'},lights:{name:'Glow lights',kind:'part'},legs:{name:'Landing legs',kind:'part'},
+});
+for(const id in SHIP2)ITEMS[id].model=SHIP2[id];
+ITEMS.bridge.front=true;ITEMS.ion.yaw=2.5;ITEMS.arm.yaw=1.0;
+// parts that come as a set spread over the ship: the picture shows one of them
+ITEMS.legs.pic=[B(-0.4,-0.4,0.8,0.8,1.2,4,K.dgrey),B(-0.6,-0.6,1.2,1.2,2.6,0.8,K.org),CY(0,0,0.95,0,1.2,K2.goo,{n:12})];
+ITEMS.lights.pic=[B(-0.5,-1.25,1,2.5,0,2,K.dgrey),ZT(0,0.4,0.5,-2.35,1.1,K2.glow,{r:'glass',n:6,ts:1.25})];
+// every ship part, and which ship it belongs to
+const PART=Object.assign({},SHIP,SHIP2),PARTCH={};
+for(const id in SHIP)PARTCH[id]=1;for(const id in SHIP2)PARTCH[id]=2;
+
 /* ---------- the trips ----------
    Each trip is built where you are, then flown to the next world, which
    hands over the materials the next trip needs. Copper, iron, sand, coal and
@@ -178,9 +254,23 @@ const WORLDS=[
   find:{lightning:2,hydrogen:1}},
  {id:'saturn',name:'Saturn',title:'SATURN',a:'#FFF0C8',b:'#7E602A',c:'#E3C27A',bands:5,ring:1,scoop:true,
   land:'MADE IT TO SATURN!',fact:'Saturn\u2019s rings are billions of chunks of ice. Some are tiny as sand, some as big as a house!',find:{ringice:1}},
- {id:'neptune',name:'Neptune',title:'NEPTUNE',a:'#B4DCFF',b:'#0B2A6B',c:'#2F6FD6',bands:3,final:true,
+ {id:'neptune',name:'Neptune',title:'NEPTUNE',a:'#B4DCFF',b:'#0B2A6B',c:'#2F6FD6',bands:3,end:true,
   land:'YOU MADE IT TO NEPTUNE!',fact:'Neptune has the fastest winds in the whole solar system, faster than a jet plane!',find:{}},
+ // chapter 2
+ {id:'pluto',name:'Pluto',title:'PLUTO',a:'#F4E6D4',b:'#5E4436',c:'#C29A7A',craters:1,spot:'#FFF7EE',
+  land:'LANDED ON PLUTO!',fact:'Pluto has a giant heart shape made of frozen nitrogen, and mountains made of ice!',find:{nitrogen:1}},
+ {id:'comet',name:'the comet',title:'THE COMET',a:'#E6F4FF',b:'#2E3A48',c:'#8FA3B8',craters:1,tail:'#BFE8FF',
+  land:'LANDED ON A COMET!',fact:'A comet is a dirty snowball of ice and dust. Near the Sun, its ice turns to gas and makes a glowing tail!',find:{dust:2}},
+ {id:'alien',name:'the Alien Planet',title:'THE ALIEN PLANET',a:'#F0C8FF',b:'#2A0B4A',c:'#8A3FD1',bands:4,spot:'#5CFF9A',strange:true,
+  land:'LANDED ON THE ALIEN PLANET!',fact:'Astronomers have found more than 5,000 planets around other stars. Nobody knows yet if any of them have aliens!',
+  find:{crystal:1,goo:1}},
+ {id:'home',name:'Earth',title:'EARTH',a:'#CFEAFF',b:'#0A2A6B',c:'#2E7BD6',cont:'#3FA34D',final:true,
+  land:'HOME SWEET HOME!',fact:'Earth is the only planet we know of with life on it. Welcome home, explorer!',find:{}},
 ];
+// what a supply rocket from Earth brings for ship 2, plus Neptune's diamond
+const CH2_START={iron:7,coal:4,sand:2,copper:6,zinc:3,magnet:3,xenon:1,diamond:1};
+// the original game's level for each trip: easy flying, a boss on 3, 6 and 9
+const LEVELS=[1,2,3,4,5,4,6,7,9];
 const R=(out,ins,fact)=>({out,ins,fact});
 const TRIPS=[
  [R('hammer',['iron','wood'],'A long handle makes the heavy head swing faster, so it hits harder!'),
@@ -206,19 +296,53 @@ const TRIPS=[
  [R('tank',['titanium','hammer'],'Titanium does not rust, so it stays strong for years out in space.'),
   R('oxygen',['ringice','solar'],'Melt the ice and zap it with electricity to get oxygen, the stuff fire needs to burn.'),
   R('booster',['hydrogen','oxygen','tank'],'Hydrogen and oxygen burn into plain water vapour. The Space Shuttle\u2019s main engines used them!')],
+ // chapter 2: Neptune -> Pluto
+ [R('steel',['iron','coal'],'Steel is iron with a tiny pinch of carbon from coal mixed in. That little bit makes it way stronger!'),
+  R('battery',['copper','zinc'],'Copper and zinc make a battery! Stick a copper coin and a zinc nail in a lemon and you have made one.'),
+  R('wire',['copper','hammer'],'The more electricity a wire has to carry, the thicker it needs to be.'),
+  R('welder',['battery','wire'],'A welder pushes so much electricity into metal that it melts and the pieces join into one. It is so bright that welders wear dark masks!'),
+  R('bighull',['steel','iron','welder'],'Welding makes the whole frame one solid piece, with no bolts to wiggle loose.'),
+  R('glass',['sand','coal'],'Glass is melted sand that cooled down too fast to turn back into grains, so light goes straight through.'),
+  R('bridge',['glass','iron'],'Space windows have several layers of glass, so if one cracks the others still keep the air in.'),
+  R('ion',['magnet','xenon','solar'],'An ion engine runs on electricity from solar panels. It pushes as gently as a sheet of paper resting on your hand, but it never stops!')],
+ // Pluto -> the comet
+ [R('wire',['copper','hammer'],'Copper is great for wires because electricity zips through it really easily.'),
+  R('motor',['magnet','wire'],'Electric motors are everywhere: in fans, toy cars and even electric toothbrushes!'),
+  R('steel',['iron','coal'],'Steel beams hold up skyscrapers and giant bridges.'),
+  R('drillbit',['diamond','steel'],'Diamond is the hardest natural stuff on Earth, so the toughest drill bits have diamond on the tip!'),
+  R('drill',['motor','drillbit'],'The Mars rovers have drills too! They dig into rocks to find out what is inside.'),
+  R('barrel',['iron','hammer'],'A straight, smooth barrel sends the blast exactly where you point it.'),
+  R('freeze',['nitrogen','barrel'],'Super-cold nitrogen freezes things so fast that a frozen flower shatters like glass!')],
+ // the comet -> the alien planet
+ [R('battery',['copper','zinc'],'A battery keeps electricity stored up inside, ready for when you need it.'),
+  R('battery',['copper','zinc'],'Put lots of batteries together and they can power something big, like an electric car!'),
+  R('battpack',['battery','battery','solar'],'Solar panels fill up the batteries in sunlight, so the ship still has power on the dark side of a planet.'),
+  R('wire',['copper','hammer'],'Every robot is full of wires carrying electricity to its motors.'),
+  R('motor',['magnet','wire'],'Spin a motor by hand and it makes electricity instead. That is how wind turbines work!'),
+  R('steel',['iron','dust'],'Comet dust has carbon in it, the same stuff that is in coal, so it turns iron into steel too!'),
+  R('arm',['motor','steel','welder'],'Every joint in a robot arm has its own motor, like the muscles in your shoulder, elbow and wrist. The Space Station has a giant one!')],
+ // the alien planet -> home
+ [R('glass',['sand','coal'],'People have been making glass from sand for more than 4,000 years!'),
+  R('lights',['crystal','glass'],'Glow-in-the-dark stuff soaks up light and slowly gives it back. Some real rocks on Earth glow under a black light!'),
+  R('steel',['iron','dust'],'Steel is still mostly iron. Just a tiny bit of carbon makes all the difference.'),
+  R('legs',['goo','steel','welder'],'Springy legs soak up the bump when you land, just like bending your knees when you jump down.')],
 ];
-const ART={hammer:'a',hull:'a',cockpit:'a',motor:'a',propeller:'a',thruster:'a',wire:'',glass:'',solar:'a',
+const ART={steel:'',battery:'a',welder:'a',bighull:'a',bridge:'a',ion:'an',drillbit:'a',drill:'a',freeze:'a',
+  battpack:'a',arm:'a',lights:'',legs:'',hammer:'a',hull:'a',cockpit:'a',motor:'a',propeller:'a',thruster:'a',wire:'',glass:'',solar:'a',
   fuel:'',tank:'a',rocket:'a',iron:'',wings:'',barrel:'a',blaster:'a',shield:'a',supermagnet:'a',oxygen:'',booster:'a'};
-const PARTS_ALL=TRIPS.flat().filter(r=>ITEMS[r.out].kind==='part').map(r=>r.out);
+const PARTS_ALL=Object.keys(SHIP);   // ship 1, for the picture on the start page
 
 /* ---------- progress, kept between visits ---------- */
 const SAVE_KEY='sf-buildit-v1';
 let St=null;
-const fresh=()=>({v:1,trip:0,step:0,bin:Object.assign({},START_BIN),parts:[],phase:'build',fresh:[],saved:0});
+const fresh=()=>({v:1,ch:1,trip:0,step:0,bin:Object.assign({},START_BIN),parts:[],phase:'build',fresh:[],saved:0});
+// saves from before chapter 2 have no ch: they are all on ship 1
 function load(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-  if(s&&s.v===1&&s.bin&&Array.isArray(s.parts))return s;}catch(e){}return null;}
+  if(s&&s.v===1&&s.bin&&Array.isArray(s.parts)){if(!s.ch)s.ch=1;if(!Array.isArray(s.fresh))s.fresh=[];return s;}}catch(e){}return null;}
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(St));}catch(e){}}
-const has=id=>!!St&&St.parts.indexOf(id)>=0;
+// the parts of the ship you are on now
+const cur=()=>St.parts.filter(id=>PARTCH[id]===St.ch);
+const has=id=>!!St&&cur().indexOf(id)>=0;
 const recipes=()=>TRIPS[St.trip]||[];
 const recipe=()=>recipes()[St.step]||null;
 const dest=()=>WORLDS[Math.min(WORLDS.length-1,St.trip+1)];
@@ -240,7 +364,7 @@ const hush=()=>{try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e)
 const PIC=new Map();
 function thumb(id){
   let u=PIC.get(id);if(u)return u;
-  const it=ITEMS[id],ps=it.model,f=thumbForge();
+  const it=ITEMS[id],ps=it.pic||it.model,f=thumbForge();
   if(f){try{
     f.setShip(ps,THEMES[0]);
     f.yaw=it.front?Math.PI-0.42:(it.yaw!==undefined?it.yaw:0.62);f.pitch=it.front?0.3:0.5;f.zoom=0.98;
@@ -265,17 +389,17 @@ let hold=null;                     // a part on its way up to the ship, not land
 const ghost=ps=>ps.filter(p=>!p.fig).map(p=>{const q=Object.assign({},p,{c:K.holo,r:'glass'});
   delete q._g;delete q._bb;delete q._g3;return q;});
 const tripParts=()=>recipes().filter(r=>ITEMS[r.out].kind==='part').map(r=>r.out);
-const built=()=>St.parts.filter(id=>id!==hold);
+const built=()=>cur().filter(id=>id!==hold);
 function benchModel(){
-  let out=[];for(const id of built())out=out.concat(SHIP[id]);
-  if(St.phase!=='done')for(const id of tripParts())if(!built().includes(id))out=out.concat(ghost(SHIP[id]));
+  let out=[];for(const id of built())out=out.concat(PART[id]);
+  if(St.phase!=='done')for(const id of tripParts())if(!built().includes(id))out=out.concat(ghost(PART[id]));
   return out;
 }
 function frameModel(){
-  let out=[];const ids=new Set(St.parts.concat(St.phase==='done'?[]:tripParts()));
-  for(const id of ids)out=out.concat(SHIP[id]);return out;
+  let out=[];const ids=new Set(cur().concat(St.phase==='done'?[]:tripParts()));
+  for(const id of ids)out=out.concat(PART[id]);return out;
 }
-const flightModel=()=>{let out=[];for(const id of St.parts)out=out.concat(SHIP[id]);return out;};
+const flightModel=()=>{let out=[];for(const id of cur())out=out.concat(PART[id]);return out;};
 let WF=null,WF_DEAD=false,wfKey='',wfFrame='',wfAnim=false,wdpr=0,benchYaw=0.75,spinV=0,benchDrag=null;
 function wf(){
   if(WF||WF_DEAD)return WF;if(!window.__mkForge)return null;
@@ -290,9 +414,9 @@ function drawBench(r){
   if(f){
     if(!wdpr)wdpr=Math.min(2,DPR||1);
     try{
-      const fk=St.trip+'|'+St.phase+'|'+St.parts.length;
+      const fk=St.ch+'|'+St.trip+'|'+St.phase+'|'+St.parts.length;
       if(fk!==wfFrame){wfFrame=fk;f.setFrame(frameModel());}
-      const k=built().join(',')+'|'+St.trip+'|'+St.phase;
+      const k=St.ch+':'+built().join(',')+'|'+St.trip+'|'+St.phase;
       if(k!==wfKey){wfKey=k;f.setShip(benchModel(),THEMES[0],wfAnim);wfAnim=false;}
       f.yaw=benchYaw;f.pitch=0.42;f.render(r.w,r.h,wdpr,0);
       ctx.drawImage(f.renderer.domElement,r.x,r.y,r.w,r.h);return;
@@ -330,12 +454,20 @@ function tileHTML(id){
     '<span class="nm">'+it.name+'</span></button>';
 }
 function route(){
+  if(St.phase==='done')return '<small>SHIP '+St.ch+' IS DONE! 🏆</small>'+(St.ch===1?'AT NEPTUNE':'HOME ON EARTH');
   const d=dest(),rs=recipes();
   const dots=rs.map((r,i)=>'<i class="'+(i<St.step?'on':i===St.step&&St.phase==='build'?'now':'')+'"></i>').join('');
-  return '<small>'+(St.trip===0?'FROM EARTH':'FROM '+WORLDS[St.trip].title)+'</small>NEXT STOP: '+d.title+
+  return '<small>'+(St.ch>1?'SHIP '+St.ch+' · ':'')+(St.trip===0?'FROM EARTH':'FROM '+WORLDS[St.trip].title)+'</small>NEXT STOP: '+d.title+
     (rs.length?'<span class="bi-dots">'+dots+'</span>':'');
 }
 function cardHTML(){
+  if(St.phase==='done'){
+    return St.ch===1
+      ?'<div class="bi-ct">Ship 1 made it to <b>NEPTUNE!</b> 🏆</div>'+
+        '<button id="biCh2" class="cta go pe bi-go">🚀 BUILD SHIP 2!</button>'
+      :'<div class="bi-ct">You made it <b>HOME!</b> 🏆</div>'+
+        '<button id="biNew" class="cta go pe bi-go">🔄 START OVER</button>';
+  }
   if(St.phase==='ready'){
     return '<div class="bi-ct">Your ship is <b>READY!</b></div>'+
       '<button id="biGo" class="cta go pe bi-go">🚀 FLY TO '+dest().title+'!</button>';
@@ -377,6 +509,7 @@ function render(){
   document.getElementById('biHome').onclick=()=>{tapSound();leave();};
   wireMute();
   const go=document.getElementById('biGo');if(go)go.onclick=()=>launch();
+  wireEnd();
   wireFact();
   ui.querySelectorAll('.bt').forEach(b=>{b.onpointerdown=tileDown;b.onpointermove=tileMove;
     b.onpointerup=tileUp;b.onpointercancel=tileCancel;});
@@ -552,7 +685,7 @@ function draw(){
     ctx.fillStyle='rgba(255,255,255,'+(0.2+s.z*0.5)*(0.6+0.4*Math.sin(s.tw))+')';
     ctx.beginPath();ctx.arc(s.x,s.y,s.s*0.7,0,7);ctx.fill();}
   if(!benchDrag){if(Math.abs(spinV)>0.0005){benchYaw+=spinV;spinV*=0.95;}else benchYaw+=0.0035;}
-  const el=document.getElementById('biShip');
+  const el=intro?null:document.getElementById('biShip');
   if(el){const r=el.getBoundingClientRect();
     if(r.width>40&&r.height>40){
       shipBox={x:r.left,y:r.top,w:r.width,h:r.height};
@@ -571,26 +704,31 @@ function draw(){
 
 /* ---------- flying between worlds ---------- */
 const BLASTER=Math.max(0,DEFENSES.findIndex(d=>d.name==='Blaster'));
+// the freeze ray fires the original game's Pulse: rings of cold
+const PULSE=Math.max(0,DEFENSES.findIndex(d=>d.name==='Pulse'));
 let keep=null;                      // the original game's settings, put back on the way out
 function launch(){
   audio();hush();factNow=null;
-  level=St.trip+1;flyMode='easy';chosenGadget='nova';
-  chosenPower=has('supermagnet')?'magnet':'none';
+  level=LEVELS[St.trip]||St.trip+1;flyMode='easy';chosenGadget='nova';
+  // the super magnet pulls gems in; so does the robot arm, by grabbing them
+  chosenPower=has('supermagnet')||has('arm')?'magnet':'none';
   Object.assign(ship,{body:-1,wings:-1,cockpit:-1,engine:-1,tail:-1,pilot:-1,theme:0,
-    defense:has('blaster')?BLASTER:-1});
+    defense:has('blaster')?BLASTER:has('freeze')?PULSE:-1});
   startMission();
 }
 const IMPL={
   pieces:flightModel,
-  key:()=>St.parts.join(','),
-  nozzles:()=>St.parts.flatMap(id=>NOZZLES[id]||[]),
+  key:()=>'c'+St.ch+':'+cur().join(','),
+  nozzles:()=>cur().flatMap(id=>NOZZLES[id]||[]),
+  weapon:()=>has('freeze')?'Freeze ray':'Blaster',
   // on the landing screen it is the world you just reached, not the next one
   planet:()=>scene===SCENE.FLY&&fly&&fly.over&&fly.win&&St.trip>0?WORLDS[St.trip]:dest(),
   label:()=>'TO '+dest().title,
   tune(f){
-    const th=has('booster')?2.2:has('rocket')?1.6:1;
+    const th=has('booster')?2.2:has('ion')?2.0:has('rocket')?1.6:1;
     f.glide=6.4*(0.84+th*0.15);
     if(has('shield')){f.shield+=2;f.maxShield+=2;}
+    if(has('bighull')){f.shield+=1;f.maxShield+=1;}      // a welded steel hull takes a hit more
   },
   end(){fly.win?arrive():crashed();},
   after(){
@@ -605,7 +743,7 @@ function arrive(){
   St.trip++;St.step=0;St.saved=(St.saved||0)+(fly.rescued||0);
   St.fresh=[];
   for(const id in got.find||{}){St.bin[id]=(St.bin[id]||0)+got.find[id];St.fresh.push(id);}
-  St.phase=got.final?'done':'land';
+  St.phase=got.final||got.end?'done':'land';
   save();
   const haul=Object.keys(got.find||{});
   const tiles=haul.map((id,i)=>'<div class="newp" style="animation:pop .4s '+(0.3+i*0.2)+'s cubic-bezier(.2,1.4,.4,1) both">'+
@@ -614,19 +752,52 @@ function arrive(){
   ui.innerHTML='<div class="end">'+
     '<div class="end-t win bi-endt">'+got.land+'</div>'+
     '<div class="bi-pf">'+got.fact+'</div>'+
-    (tiles?'<div class="lo-h">'+(got.scoop?'YOU SCOOPED UP':'YOU FOUND')+'</div><div class="newrow">'+tiles+'</div>':'')+
+    (tiles?'<div class="lo-h">'+(got.strange?'SOMETHING STRANGE!':got.scoop?'YOU SCOOPED UP':'YOU FOUND')+'</div><div class="newrow">'+tiles+'</div>':'')+
     (fly.rescued?'<div class="end-s">🧑‍🚀 '+fly.rescued+' saved</div>':'')+
-    (got.final
-      ?'<div class="end-s" style="text-align:center">You flew all the way to the last planet! 🏆</div>'+
-        '<button id="biNew" class="cta go pe">🔄 BUILD A NEW SHIP</button>'+
+    (got.end
+      ?'<div class="end-s" style="text-align:center">Ship 1 flew all the way to the last planet! 🏆</div>'+
+        '<button id="biCh2" class="cta go pe">🚀 BUILD SHIP 2!</button>'+
+        '<button id="biOut2" class="cta pe" style="font-size:16px;padding:11px 22px">🏠 HOME</button>'
+      :got.final
+      ?'<div class="end-s" style="text-align:center">You built two ships and flew past Pluto and back! 🏆</div>'+
+        '<button id="biNew" class="cta go pe">🔄 START OVER</button>'+
         '<button id="biOut2" class="cta pe" style="font-size:16px;padding:11px 22px">🏠 HOME</button>'
       :'<button id="biOn" class="cta go pe">🔧 BUILD!</button>')+
     '</div>';
   haul.forEach((id,i)=>setTimeout(()=>grabSound(i+1),300+i*200));
   say(got.land.replace(/!$/,'')+'! '+got.fact);
   const on=document.getElementById('biOn');if(on)on.onclick=()=>{tapSound();toBench();};
-  const nw=document.getElementById('biNew');if(nw)nw.onclick=()=>{tapSound();St=fresh();save();toBench();};
+  wireEnd();
   const hm=document.getElementById('biOut2');if(hm)hm.onclick=()=>{tapSound();leave();};
+}
+// the buttons at the end of a ship: on to ship 2, or start again at the very end
+function wireEnd(){
+  const c2=document.getElementById('biCh2');if(c2)c2.onclick=()=>{tapSound();startCh2();};
+  const nw=document.getElementById('biNew');if(nw)nw.onclick=()=>{tapSound();St=fresh();save();toBench();};
+}
+/* CHAPTER 2. Ship 1 stays at Neptune; ship 2 starts from an empty bench with
+   a supply rocket's worth of new stuff. The hammer and solar panel come too. */
+let intro=false;
+function startCh2(){
+  hush();
+  St.ch=2;St.step=0;St.phase='build';St.fresh=[];
+  for(const id in CH2_START){St.bin[id]=(St.bin[id]||0)+CH2_START[id];St.fresh.push(id);}
+  for(const t of ['hammer','solar'])if(!St.bin[t])St.bin[t]=1;
+  save();
+  scene=SCENE.CRAFT;intro=true;factNow=null;busy=false;hold=null;
+  const tiles=Object.keys(CH2_START).map((id,i)=>'<div class="newp" style="animation:pop .4s '+(0.3+i*0.12)+'s cubic-bezier(.2,1.4,.4,1) both">'+
+    '<span class="art"><img src="'+thumb(id)+'" alt=""></span><span class="nm">'+ITEMS[id].name+
+    (CH2_START[id]>1?' ×'+CH2_START[id]:'')+'</span></div>').join('');
+  const fact='Scientists think it might rain diamonds deep inside Neptune, and you caught one!';
+  ui.innerHTML='<div class="end bi-kit">'+
+    '<div class="end-t win bi-endt">SHIP 2!</div>'+
+    '<div class="bi-pf">A bigger ship, with room for two pilots. A supply rocket from Earth brought you new stuff.</div>'+
+    '<div class="lo-h">NEW IN YOUR BIN</div><div class="newrow">'+tiles+'</div>'+
+    '<div class="bi-pf bi-pf2">💎 '+fact+'</div>'+
+    '<button id="biOn" class="cta go pe">🔧 BUILD!</button></div>';
+  Object.keys(CH2_START).forEach((id,i)=>setTimeout(()=>grabSound(Math.min(6,i)),300+i*120));
+  say('Ship 2! A bigger ship, with room for two pilots. '+fact);
+  document.getElementById('biOn').onclick=()=>{tapSound();intro=false;toBench();};
 }
 function crashed(){
   const pct=Math.round(100*Math.min(1,fly.picked/Math.max(1,fly.goal)));
@@ -640,7 +811,7 @@ function crashed(){
   document.getElementById('biBench').onclick=()=>{tapSound();toBench();};
 }
 function toBench(){
-  hush();
+  hush();intro=false;
   if(St.phase==='land')St.phase='build';
   if(St.phase==='build'&&!recipe())St.phase='ready';
   save();
@@ -664,9 +835,10 @@ function leave(){
 }
 function status(){
   const s=load();if(!s)return {started:false,label:null};
-  if(s.phase==='done')return {started:true,label:'You made it to Neptune! 🏆'};
+  const ch=s.ch||1;
+  if(s.phase==='done')return {started:true,label:ch===1?'Ship 2 is waiting! 🚀':'You made it home! 🏆'};
   const d=WORLDS[Math.min(WORLDS.length-1,s.trip+1)];
-  return {started:s.trip>0||s.step>0,label:(s.trip>0||s.step>0)?'Next stop: '+d.name+'!':null};
+  return {started:s.trip>0||s.step>0,label:(s.trip>0||s.step>0)?(ch>1?'Ship 2: next stop ':'Next stop: ')+d.name+'!':null};
 }
 function preview(){let out=[];for(const id of PARTS_ALL)out=out.concat(SHIP[id]);return out;}
 
@@ -747,6 +919,15 @@ css.textContent=`
 .bi-fact .ft b{display:block;color:#D0450F;font-weight:700;letter-spacing:.4px}
 .bi-fact .say{border:none;background:#E6ECF8;border-radius:999px;width:36px;height:36px;font-size:17px;cursor:pointer;flex:0 0 auto}
 .bi-endt{font-size:clamp(30px,8.6vw,52px);text-align:center;line-height:1.05;padding:0 12px}
+.bi-kit{pointer-events:auto;overflow-y:auto;justify-content:safe center;padding:12px 0}
+.bi-kit .newrow{gap:7px;max-width:440px}.bi-kit .newp{width:78px;padding:5px 4px 6px}
+.bi-kit .newp .art,.bi-kit .newp img{width:64px;height:64px}.bi-kit .newp .nm{font-size:12px}
+.bi-pf2{font-size:clamp(14px,3.8vw,17px);margin-top:4px;color:#D6E4FF}
+@media (max-width:400px){.bi-kit .newrow{gap:5px}.bi-kit .newp{width:64px;padding:4px 2px 5px}
+  .bi-kit .newp .art,.bi-kit .newp img{width:50px;height:50px}.bi-kit .newp .nm{font-size:11px}}
+@media (max-height:620px){.bi-kit .bi-endt{font-size:34px}.bi-kit .bi-pf{font-size:15px}}
+@media (max-height:520px){.bi-kit .newp{width:62px}.bi-kit .newp .art,.bi-kit .newp img{width:48px;height:48px}
+  .bi-kit .bi-endt{font-size:30px}.bi-kit .bi-pf{font-size:14px}}
 .bi-pf{color:#fff;font-size:clamp(16px,4.4vw,21px);font-weight:500;max-width:540px;text-align:center;line-height:1.3;
   text-shadow:0 2px 0 #0a1330}
 @media (min-aspect-ratio:5/4){.bi-main{flex-direction:row}.bi-ship{flex:1 1 50%}
@@ -758,7 +939,7 @@ document.head.appendChild(css);
 
 window.BuildIt={enter,leave,status,preview,reset(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}St=null;},
   // for the headless checks in tools/
-  test:{state:()=>St,bench:(y)=>{if(y!==undefined){benchYaw=y;spinV=0;benchDrag={x:0,id:-1};}else benchDrag=null;return {yaw:benchYaw,box:shipBox};},trips:TRIPS,items:ITEMS,worlds:WORLDS,startBin:START_BIN,thumb,make:()=>{const r=recipe();
+  test:{state:()=>St,ch2Start:CH2_START,bench:(y)=>{if(y!==undefined){benchYaw=y;spinV=0;benchDrag={x:0,id:-1};}else benchDrag=null;return {yaw:benchYaw,box:shipBox};},trips:TRIPS,items:ITEMS,worlds:WORLDS,startBin:START_BIN,thumb,make:()=>{const r=recipe();
     if(!r||busy)return false;r.ins.forEach((id,i)=>{filled[i]=id;});busy=true;make();return true;}}};
 if(scene===SCENE.START)showStart();
 })();
