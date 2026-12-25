@@ -327,6 +327,29 @@ const TRIPS=[
   R('steel',['iron','dust'],'Steel is still mostly iron. Just a tiny bit of carbon makes all the difference.'),
   R('legs',['goo','steel','welder'],'Springy legs soak up the bump when you land, just like bending your knees when you jump down.')],
 ];
+/* REMEMBER? These recipes have come up before, or use something a planet's
+   fact told him about. They show "?" instead of the faded pieces and the clue
+   is read out: he has to remember what goes in and find it in his bin. Two
+   wrong tries, or a long wait, and the faded pieces come back one at a time.
+   Keyed by trip.step; tools/buildit.js checks each one still fits its recipe. */
+const ASK={
+ '1.0':'Which metal does electricity flow through, like water through a hose? Bang it thin with a tool!',
+ '1.2':'What was hiding in the Moon\u2019s dark craters? Zap it with the thing you just made!',
+ '2.0':'What makes Mars red? Heat it up with the black rock that burns!',
+ '2.1':'Make wings just like the hull: two pieces of the same metal, and the tool that bangs them flat!',
+ '3.0':'Which metal is in almost every wire in your house? And which tool bangs it thin?',
+ '4.0':'Which metal is as strong as steel but much lighter? Bang it into shape with a tool!',
+ '4.1':'What are Saturn\u2019s rings made of? Melt some and zap it with sunshine power!',
+ '5.2':'Which metal is inside every motor, speaker and phone? Use your tool too!',
+ '5.5':'Make it hotter than lava: something from the beach, and the black rock that burns.',
+ '6.0':'Which metal does electricity flow through, like water through a hose? And your banging tool!',
+ '6.2':'Steel is a metal with a tiny pinch of carbon from a black rock. Which two?',
+ '6.6':'What is Pluto\u2019s giant heart made of? Shoot it out of a barrel!',
+ '7.1':'Remember the lemon with a coin and a nail stuck in it? Which two metals make a battery?',
+ '7.4':'A motor needs something that pushes and pulls, and a coil for electricity to flow through.',
+ '8.0':'Something from the beach, melted by the black rock that burns.',
+ '8.2':'Iron, plus the stuff from the comet that has carbon in it!',
+};
 const ART={steel:'',battery:'a',welder:'a',bighull:'a',bridge:'a',ion:'an',drillbit:'a',drill:'a',freeze:'a',
   battpack:'a',arm:'a',lights:'',legs:'',hammer:'a',hull:'a',cockpit:'a',motor:'a',propeller:'a',thruster:'a',wire:'',glass:'',solar:'a',
   fuel:'',tank:'a',rocket:'a',iron:'',wings:'',barrel:'a',blaster:'a',shield:'a',supermagnet:'a',oxygen:'',booster:'a'};
@@ -346,6 +369,9 @@ const has=id=>!!St&&cur().indexOf(id)>=0;
 const recipes=()=>TRIPS[St.trip]||[];
 const recipe=()=>recipes()[St.step]||null;
 const dest=()=>WORLDS[Math.min(WORLDS.length-1,St.trip+1)];
+const askNow=()=>recipe()&&ASK[St.trip+'.'+St.step]||null;
+const partsOf=ch=>St.parts.filter(id=>PARTCH[id]===ch);
+const won=()=>!!St&&St.ch===2&&St.phase==='done';
 
 /* ---------- sound and voice ---------- */
 const pickSound=()=>pluck(720,0,0.09,0.1);
@@ -353,9 +379,9 @@ const nopeSound=()=>tone({f:330,f2:220,d:0.22,v:0.11,t:'triangle',send:0.15});
 const popSound=()=>{tone({f:380,f2:1250,d:0.16,v:0.18,send:0.2});noise({f:2600,q:1.5,d:0.06,v:0.32,send:0.1});
   [784,988,1319].forEach((f,i)=>bell(f,0.12+i*0.07,0.08,0.45));};
 // the facts are read aloud: he is seven and the sentences are long
-function say(text){
+function say(text,queue){
   if(MUTED||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
+  try{if(!queue)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
     u.rate=0.95;u.pitch=1.1;u.lang='en-US';speechSynthesis.speak(u);}catch(e){}
 }
 const hush=()=>{try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}};
@@ -399,7 +425,7 @@ function frameModel(){
   let out=[];const ids=new Set(cur().concat(St.phase==='done'?[]:tripParts()));
   for(const id of ids)out=out.concat(PART[id]);return out;
 }
-const flightModel=()=>{let out=[];for(const id of cur())out=out.concat(PART[id]);return out;};
+const flightModel=()=>{let out=[];for(const id of fparts())out=out.concat(PART[id]);return out;};
 let WF=null,WF_DEAD=false,wfKey='',wfFrame='',wfAnim=false,wdpr=0,benchYaw=0.75,spinV=0,benchDrag=null;
 function wf(){
   if(WF||WF_DEAD)return WF;if(!window.__mkForge)return null;
@@ -438,8 +464,14 @@ function burst(x,y,n){
 }
 
 /* ---------- the workshop screen ---------- */
-let filled=[],busy=false,drag=null,lastAct=0,hintOn=false,factNow=null,cardEnter=true;
-const HINT_MS=5000;
+let filled=[],busy=false,drag=null,lastAct=0,hintOn=false,factNow=null,cardEnter=true,mem=null;
+const HINT_MS=5000,MEM_MS=12000;
+// the REMEMBER? state of the recipe on the card: wrong tries, slots shown again
+function memNow(){const q=askNow();if(!q){mem=null;return null;}
+  const k=St.ch+'|'+St.trip+'|'+St.step;
+  if(!mem||mem.key!==k)mem={key:k,q,miss:0,show:[],said:false};
+  return mem;}
+const hid=i=>!!mem&&!filled[i]&&mem.show.indexOf(i)<0;
 const avail=id=>(St.bin[id]||0)-filled.filter(x=>x===id).length;
 function binOrder(){
   const ids=Object.keys(ITEMS).filter(id=>(St.bin[id]||0)>0&&ITEMS[id].kind!=='part');
@@ -454,7 +486,7 @@ function tileHTML(id){
     '<span class="nm">'+it.name+'</span></button>';
 }
 function route(){
-  if(St.phase==='done')return '<small>SHIP '+St.ch+' IS DONE! 🏆</small>'+(St.ch===1?'AT NEPTUNE':'HOME ON EARTH');
+  if(St.phase==='done')return St.ch===1?'<small>SHIP 1 IS DONE! 🏆</small>AT NEPTUNE':'<small>YOU WON THE GAME! 🏆</small>HOME ON EARTH';
   const d=dest(),rs=recipes();
   const dots=rs.map((r,i)=>'<i class="'+(i<St.step?'on':i===St.step&&St.phase==='build'?'now':'')+'"></i>').join('');
   return '<small>'+(St.ch>1?'SHIP '+St.ch+' · ':'')+(St.trip===0?'FROM EARTH':'FROM '+WORLDS[St.trip].title)+'</small>NEXT STOP: '+d.title+
@@ -465,8 +497,8 @@ function cardHTML(){
     return St.ch===1
       ?'<div class="bi-ct">Ship 1 made it to <b>NEPTUNE!</b> 🏆</div>'+
         '<button id="biCh2" class="cta go pe bi-go">🚀 BUILD SHIP 2!</button>'
-      :'<div class="bi-ct">You made it <b>HOME!</b> 🏆</div>'+
-        '<button id="biNew" class="cta go pe bi-go">🔄 START OVER</button>';
+      :'<div class="bi-ct">🏆 <b>YOU WON THE GAME!</b> 🏆</div>'+
+        '<button id="biFlyAgain" class="cta go pe bi-go">🚀 FLY AGAIN</button>';
   }
   if(St.phase==='ready'){
     return '<div class="bi-ct">Your ship is <b>READY!</b></div>'+
@@ -474,11 +506,15 @@ function cardHTML(){
   }
   const r=recipe();if(!r)return '';
   const it=ITEMS[r.out],art=ART[r.out]!==undefined?ART[r.out]:'a';
-  const slots=r.ins.map((id,i)=>'<div class="slot'+(filled[i]?' full':'')+'" data-i="'+i+'">'+
-     '<img class="'+(filled[i]?'':'sh')+'" src="'+thumb(id)+'" alt="">'+
+  const m=memNow();
+  const slots=r.ins.map((id,i)=>'<div class="slot'+(filled[i]?' full':'')+(hid(i)?' q':'')+'" data-i="'+i+'">'+
+     '<img class="'+(filled[i]?'':'sh')+'" src="'+thumb(id)+'" alt=""><span class="qm">?</span>'+
      (ITEMS[id].kind==='tool'?'<span class="kp">🔧</span>':'')+'</div>').join('<span class="op">+</span>');
-  return '<div class="bi-ct">Make '+(art?art+' ':'')+'<b>'+it.name.toUpperCase()+'</b>'+
-      (it.kind==='part'?' <span class="pt">for the ship</span>':'')+'</div>'+
+  return (m
+      ?'<div class="bi-ct"><span class="bi-rm">🧠 REMEMBER?</span> Make <b>'+it.name.toUpperCase()+'</b></div>'+
+        '<div class="bi-q"><span>'+m.q+'</span><button id="biSayQ" class="say pe" aria-label="read it">🔊</button></div>'
+      :'<div class="bi-ct">Make '+(art?art+' ':'')+'<b>'+it.name.toUpperCase()+'</b>'+
+        (it.kind==='part'?' <span class="pt">for the ship</span>':'')+'</div>')+
     '<div class="bi-row">'+slots+'<span class="op">=</span>'+
       '<div id="biOut" class="slot out"><img class="sh" src="'+thumb(r.out)+'" alt=""></div></div>'+
     (St.trip===0&&St.step===0?'<div class="bi-sub">Drag pieces from your bin onto the shadows 👆</div>':'');
@@ -499,7 +535,7 @@ function render(){
     '<div class="bi-top"><button id="biHome" class="pill pe" aria-label="home">🏠</button>'+
       '<div class="bi-where">'+route()+'</div><div class="pills">'+muteBtn()+'</div></div>'+
     '<div class="bi-main">'+
-      '<div id="biShip" class="bi-ship pe"><div id="biFact" class="bi-fact'+(factNow?' show':'')+'">'+factHTML()+'</div></div>'+
+      '<div id="biShip" class="bi-ship pe">'+chips()+'<div id="biFact" class="bi-fact'+(factNow?' show':'')+'">'+factHTML()+'</div></div>'+
       '<div class="bi-side">'+
         '<div id="biCard" class="bi-card'+(cardEnter?' enter':'')+'">'+cardHTML()+'</div>'+
         (tiles?'<div id="biBin" class="bi-bin"><div class="bi-bl">YOUR BIN</div><div class="bi-tiles">'+tiles+'</div></div>':'')+
@@ -511,25 +547,37 @@ function render(){
   const go=document.getElementById('biGo');if(go)go.onclick=()=>launch();
   wireEnd();
   wireFact();
+  const fa=document.getElementById('biFlyAny');
+  if(fa)fa.onclick=()=>{if(busy||drag)return;tapSound();picker();};
+  const sq=document.getElementById('biSayQ');
+  if(sq)sq.onclick=()=>{if(mem)say('Remember? '+mem.q);};
+  if(mem&&!mem.said&&St.phase==='build'){mem.said=true;const nm=ITEMS[recipe().out].name,mk=mem.key;
+    setTimeout(()=>{if(scene===SCENE.CRAFT&&!intro&&mem&&mem.key===mk)say('Remember? Make '+nm+'! '+mem.q,true);},350);}
   ui.querySelectorAll('.bt').forEach(b=>{b.onpointerdown=tileDown;b.onpointermove=tileMove;
     b.onpointerup=tileUp;b.onpointercancel=tileCancel;});
   const sh=document.getElementById('biShip');
-  sh.onpointerdown=e=>{if(e.target.closest('.bi-fact'))return;benchDrag={x:e.clientX,id:e.pointerId};spinV=0;
+  sh.onpointerdown=e=>{if(e.target.closest('.bi-fact,.bi-chip'))return;benchDrag={x:e.clientX,id:e.pointerId};spinV=0;
     try{sh.setPointerCapture(e.pointerId);}catch(_){}};
   sh.onpointermove=e=>{if(!benchDrag||benchDrag.id!==e.pointerId)return;const dx=e.clientX-benchDrag.x;
     benchDrag.x=e.clientX;benchYaw+=dx*0.012;spinV=dx*0.012;};
   sh.onpointerup=sh.onpointercancel=()=>{benchDrag=null;};
   lastAct=performance.now();
 }
+// the brain count, and a button to go flying anywhere you have been
+function chips(){
+  const b=St.brain||0;
+  return (b?'<div class="bi-chip bi-bc">🧠 '+b+'</div>':'')+
+    (St.trip>0&&!won()?'<button id="biFlyAny" class="bi-chip bi-fa pe">🚀 FLY</button>':'');
+}
 function wireFact(){
   const fb=document.getElementById('biFact');if(!fb)return;
   fb.onclick=()=>{if(factNow)say(ITEMS[factNow.id].name+'! '+factNow.text);};
 }
-function showFact(id,text){
+function showFact(id,text,pre){
   factNow={id,text,t:performance.now()};
   const fb=document.getElementById('biFact');
   if(fb){fb.className='bi-fact';void fb.offsetWidth;fb.className='bi-fact show';fb.innerHTML=factHTML();wireFact();}
-  say(ITEMS[id].name+'! '+text);
+  say((pre||'')+ITEMS[id].name+'! '+text);
 }
 function refreshTiles(){
   ui.querySelectorAll('.bt').forEach(b=>{const id=b.dataset.id,a=avail(id),n=St.bin[id]||0;
@@ -576,12 +624,13 @@ function tileUp(e){
   const r=recipe();let si=-1;
   if(!d.moved){                                          // a tap: it goes where it fits
     si=firstEmptyFor(d.id);
-    if(si<0){nope(d,-1);return;}
+    if(si<0){miss(d,-1);return;}
   }else{
     const hit=slotAt(e.clientX,e.clientY);
     if(hit<0){sendBack(d);return;}
-    if(r.ins[hit]===d.id)si=filled[hit]?firstEmptyFor(d.id):hit;
-    if(si<0){nope(d,filled[hit]?-1:hit);return;}
+    if(r.ins[hit]===d.id&&!filled[hit])si=hit;
+    else if(r.ins[hit]===d.id||mem)si=firstEmptyFor(d.id);   // a "?" takes anything that belongs
+    if(si<0){miss(d,filled[hit]?-1:hit);return;}
   }
   placeInto(si,d);
 }
@@ -597,6 +646,21 @@ function nope(d,slotIx){
   if(slotIx>=0){const el=slotEls()[slotIx];if(el){el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad');}}
   sendBack(d,()=>{d.b.classList.remove('no');void d.b.offsetWidth;d.b.classList.add('no');});
 }
+// a wrong piece. On a REMEMBER? card the clue is read again, and after two
+// wrong tries the faded pieces start coming back, one slot at a time.
+function miss(d,slotIx){
+  nope(d,slotIx);
+  if(!mem)return;
+  mem.miss++;lastAct=performance.now();
+  if(mem.miss>=2)reveal();else say('Hmm, not that one. '+mem.q);
+}
+function reveal(i){
+  if(!mem)return;
+  if(i===undefined)i=filled.findIndex((x,j)=>!x&&mem.show.indexOf(j)<0);
+  if(i<0||mem.show.indexOf(i)>=0)return;
+  mem.show.push(i);
+  const el=slotEls()[i];if(el){el.classList.remove('q');el.classList.add('peek');}
+}
 function placeInto(si,d){
   const el=slotEls()[si];if(!el){sendBack(d);return;}
   filled[si]=d.id;d.b.classList.remove('lift');
@@ -608,16 +672,18 @@ function placeInto(si,d){
   const done=filled.every(Boolean);
   if(done)busy=true;
   setTimeout(()=>{
-    g.remove();el.classList.add('full');const im=el.querySelector('img');if(im)im.classList.remove('sh');
+    g.remove();el.classList.add('full');el.classList.remove('q');const im=el.querySelector('img');if(im)im.classList.remove('sh');
     clackSound();burst(r.left+r.width/2,r.top+r.height/2,10);
     if(done)setTimeout(make,240);
   },165);
 }
 function clearHint(){hintOn=false;ui.querySelectorAll('.bi-hint,.bi-want').forEach(el=>el.classList.remove('bi-hint','bi-want'));}
 function tickHint(now){
-  if(St.phase!=='build'||busy||drag||hintOn||now-lastAct<HINT_MS)return;
+  if(St.phase!=='build'||busy||drag||hintOn)return;
   const r=recipe();if(!r)return;
   const i=filled.findIndex(x=>!x);if(i<0)return;
+  if(hid(i)){if(now-lastAct>=MEM_MS){reveal(i);lastAct=now;}return;}
+  if(now-lastAct<HINT_MS)return;
   const t=ui.querySelector('.bt[data-id="'+r.ins[i]+'"]'),s=slotEls()[i];
   if(t)t.classList.add('bi-hint');if(s)s.classList.add('bi-want');hintOn=true;
 }
@@ -625,6 +691,7 @@ function tickHint(now){
 /* ---------- the last piece goes in: POP ---------- */
 function make(){
   const r=recipe(),out=document.getElementById('biOut');if(!r||!out){busy=false;return;}
+  const clean=!!mem&&mem.miss===0&&mem.show.length===0;
   const o=out.getBoundingClientRect(),ox=o.left+o.width/2,oy=o.top+o.height/2;
   slotEls().forEach(el=>{const im=el.querySelector('img');if(!im)return;const q=im.getBoundingClientRect();
     im.style.transition='transform .3s ease-in,opacity .3s';
@@ -634,15 +701,24 @@ function make(){
   setTimeout(()=>{
     out.classList.add('made');const im=out.querySelector('img');if(im)im.classList.remove('sh');
     popSound();burst(ox,oy,30);
+    if(clean){St.brain=(St.brain||0)+1;brainPop('🧠 YOU REMEMBERED!');}
     // into the book: what went in is used up, tools go back in the bin
     for(const id of r.ins)if(ITEMS[id].kind!=='tool'){St.bin[id]--;if(St.bin[id]<=0)delete St.bin[id];}
     const part=ITEMS[r.out].kind==='part';
     if(part){St.parts.push(r.out);hold=r.out;}else St.bin[r.out]=(St.bin[r.out]||0)+1;
     St.step++;if(!recipe())St.phase='ready';
     save();
-    showFact(r.out,r.fact);
+    showFact(r.out,r.fact,clean?'You remembered! ':'');
     setTimeout(()=>deliver(r.out,part),950);
   },320);
+}
+function brainPop(text){
+  const c=document.getElementById('biCard')||document.querySelector('.bi-quiz');
+  const b=document.createElement('div');b.className='bi-brain';b.textContent=text;
+  const q=c?c.getBoundingClientRect():{left:innerWidth/2,width:0,top:innerHeight/2};
+  b.style.left=(q.left+q.width/2)+'px';b.style.top=Math.max(40,q.top)+'px';
+  document.body.appendChild(b);setTimeout(()=>b.remove(),1900);
+  [1047,1319,1568,2093].forEach((f,i)=>bell(f,0.05+i*0.08,0.09,0.5));
 }
 function flyTo(src,toRect,scale,then){
   const q=src.getBoundingClientRect(),c=document.createElement('img');
@@ -707,32 +783,43 @@ const BLASTER=Math.max(0,DEFENSES.findIndex(d=>d.name==='Blaster'));
 // the freeze ray fires the original game's Pulse: rings of cold
 const PULSE=Math.max(0,DEFENSES.findIndex(d=>d.name==='Pulse'));
 let keep=null;                      // the original game's settings, put back on the way out
-function launch(){
+/* FLY AGAIN. Any trip he has already made can be flown again, just for fun:
+   it changes nothing that is saved, so he never loses his place. The ship is
+   ship 2 once it has its freeze ray (enough to beat the bosses), else ship 1. */
+let bonus=null;                     // {trip,ch} on a just-for-fun flight
+const fparts=()=>bonus?partsOf(bonus.ch):cur();
+const hasF=id=>fparts().indexOf(id)>=0;
+const funCh=()=>partsOf(2).indexOf('freeze')>=0?2:1;
+const again=()=>launch(bonus?bonus.trip:undefined);
+function launch(t){
   audio();hush();factNow=null;
-  level=LEVELS[St.trip]||St.trip+1;flyMode='easy';chosenGadget='nova';
+  bonus=t===undefined?null:{trip:t,ch:funCh()};
+  const k=bonus?bonus.trip:St.trip;
+  level=LEVELS[k]||k+1;flyMode='easy';chosenGadget='nova';
   // the super magnet pulls gems in; so does the robot arm, by grabbing them
-  chosenPower=has('supermagnet')||has('arm')?'magnet':'none';
+  chosenPower=hasF('supermagnet')||hasF('arm')?'magnet':'none';
   Object.assign(ship,{body:-1,wings:-1,cockpit:-1,engine:-1,tail:-1,pilot:-1,theme:0,
-    defense:has('blaster')?BLASTER:has('freeze')?PULSE:-1});
+    defense:hasF('blaster')?BLASTER:hasF('freeze')?PULSE:-1});
   startMission();
 }
 const IMPL={
   pieces:flightModel,
-  key:()=>'c'+St.ch+':'+cur().join(','),
-  nozzles:()=>cur().flatMap(id=>NOZZLES[id]||[]),
-  weapon:()=>has('freeze')?'Freeze ray':'Blaster',
+  key:()=>'c'+(bonus?bonus.ch:St.ch)+':'+fparts().join(','),
+  nozzles:()=>fparts().flatMap(id=>NOZZLES[id]||[]),
+  weapon:()=>hasF('freeze')?'Freeze ray':'Blaster',
   // on the landing screen it is the world you just reached, not the next one
-  planet:()=>scene===SCENE.FLY&&fly&&fly.over&&fly.win&&St.trip>0?WORLDS[St.trip]:dest(),
-  label:()=>'TO '+dest().title,
+  planet:()=>bonus?WORLDS[bonus.trip+1]:scene===SCENE.FLY&&fly&&fly.over&&fly.win&&St.trip>0?WORLDS[St.trip]:dest(),
+  label:()=>'TO '+(bonus?WORLDS[bonus.trip+1]:dest()).title,
   tune(f){
-    const th=has('booster')?2.2:has('ion')?2.0:has('rocket')?1.6:1;
+    const th=hasF('booster')?2.2:hasF('ion')?2.0:hasF('rocket')?1.6:1;
     f.glide=6.4*(0.84+th*0.15);
-    if(has('shield')){f.shield+=2;f.maxShield+=2;}
-    if(has('bighull')){f.shield+=1;f.maxShield+=1;}      // a welded steel hull takes a hit more
+    if(hasF('shield')){f.shield+=2;f.maxShield+=2;}
+    if(hasF('bighull')){f.shield+=1;f.maxShield+=1;}      // a welded steel hull takes a hit more
   },
-  end(){fly.win?arrive():crashed();},
+  end(){fly.win?(bonus?funLand():arrive()):crashed();},
   after(){
-    if(!fly.win){launch();return;}
+    if(!fly.win){again();return;}
+    if(bonus){toBench();return;}
     if(St.phase==='done')return;
     toBench();
   },
@@ -744,7 +831,9 @@ function arrive(){
   St.fresh=[];
   for(const id in got.find||{}){St.bin[id]=(St.bin[id]||0)+got.find[id];St.fresh.push(id);}
   St.phase=got.final||got.end?'done':'land';
+  if(got.final)St.won=(St.won||0)+1;
   save();
+  if(got.final){winScreen();return;}
   const haul=Object.keys(got.find||{});
   const tiles=haul.map((id,i)=>'<div class="newp" style="animation:pop .4s '+(0.3+i*0.2)+'s cubic-bezier(.2,1.4,.4,1) both">'+
     '<span class="art"><img src="'+thumb(id)+'" alt=""></span><span class="nm">'+ITEMS[id].name+
@@ -758,22 +847,146 @@ function arrive(){
       ?'<div class="end-s" style="text-align:center">Ship 1 flew all the way to the last planet! 🏆</div>'+
         '<button id="biCh2" class="cta go pe">🚀 BUILD SHIP 2!</button>'+
         '<button id="biOut2" class="cta pe" style="font-size:16px;padding:11px 22px">🏠 HOME</button>'
-      :got.final
-      ?'<div class="end-s" style="text-align:center">You built two ships and flew past Pluto and back! 🏆</div>'+
-        '<button id="biNew" class="cta go pe">🔄 START OVER</button>'+
-        '<button id="biOut2" class="cta pe" style="font-size:16px;padding:11px 22px">🏠 HOME</button>'
-      :'<button id="biOn" class="cta go pe">🔧 BUILD!</button>')+
+      :'<button id="biOn" class="cta go pe">🔧 BUILD!</button>'+
+        '<button id="biRe" class="cta pe bi-sm">🔁 FLY IT AGAIN</button>')+
     '</div>';
   haul.forEach((id,i)=>setTimeout(()=>grabSound(i+1),300+i*200));
   say(got.land.replace(/!$/,'')+'! '+got.fact);
   const on=document.getElementById('biOn');if(on)on.onclick=()=>{tapSound();toBench();};
+  const re=document.getElementById('biRe');if(re)re.onclick=()=>{tapSound();launch(St.trip-1);};
   wireEnd();
   const hm=document.getElementById('biOut2');if(hm)hm.onclick=()=>{tapSound();leave();};
 }
-// the buttons at the end of a ship: on to ship 2, or start again at the very end
+// the buttons at the end of a ship: on to ship 2, or, once he has won, fly again
 function wireEnd(){
   const c2=document.getElementById('biCh2');if(c2)c2.onclick=()=>{tapSound();startCh2();};
-  const nw=document.getElementById('biNew');if(nw)nw.onclick=()=>{tapSound();St=fresh();save();toBench();};
+  const fa=document.getElementById('biFlyAgain');if(fa)fa.onclick=()=>{tapSound();picker();};
+}
+/* YOU WON. The last landing used to offer START OVER, which wiped his game.
+   Now it is a winner's screen, and the game stays won: the workshop shows the
+   trophy and FLY AGAIN, and the start page says so. Starting over is only the
+   small "start Build It over" link on the start page, behind a question. */
+const CONF=['#C91A09','#FFD23F','#0055BF','#237841','#FF8FB8','#ffffff','#F57C20'];
+function confetti(n){
+  let h='';for(let i=0;i<n;i++)h+='<i style="left:'+(Math.random()*100).toFixed(1)+'%;background:'+CONF[i%CONF.length]+
+    ';animation-delay:-'+(Math.random()*4).toFixed(2)+'s;animation-duration:'+(2.8+Math.random()*2.2).toFixed(2)+'s"></i>';
+  return '<div class="bi-conf">'+h+'</div>';
+}
+function fanfare(){
+  [523,659,784,1047].forEach((f,i)=>bell(f,0.05+i*0.15,0.12,0.6));
+  [784,1047,1319,1568,2093].forEach((f,i)=>bell(f,0.8+i*0.09,0.1,0.9));
+  winSound();
+}
+function winScreen(){
+  const b=St.brain||0,sv=St.saved||0;
+  ui.innerHTML='<div class="end bi-kit bi-win">'+confetti(46)+
+    '<div class="bi-cup">🏆</div>'+
+    '<div class="end-t win bi-endt bi-gold">YOU WON<br>THE GAME!</div>'+
+    '<div class="bi-pf">You built two ships and flew all the way past Pluto and back home to Earth!</div>'+
+    '<div class="bi-stats"><span>🪐 '+TRIPS.length+' trips</span>'+(b?'<span>🧠 '+b+' remembered</span>':'')+
+      (sv?'<span>🧑‍🚀 '+sv+' saved</span>':'')+'</div>'+
+    '<button id="biFlyAgain" class="cta go pe">🚀 FLY AGAIN</button>'+
+    '<button id="biOut2" class="cta pe bi-sm">🏠 HOME</button></div>';
+  fanfare();
+  say('You won the game! You built two ships and flew all the way past Pluto and back home to Earth!');
+  wireEnd();
+  document.getElementById('biOut2').onclick=()=>{tapSound();leave();};
+}
+/* WHERE TO? Every place he has flown to, as a planet to tap. */
+const PLP={};
+function planetPic(w){
+  if(PLP[w.id])return PLP[w.id];
+  const N=128,cv=document.createElement('canvas');cv.width=cv.height=N;const g=cv.getContext('2d');
+  let cx=N/2,cy=N/2,r=w.ring?N*0.27:N*0.36;
+  if(w.tail){r=N*0.24;cx=N*0.38;cy=N*0.62;
+    g.save();g.translate(cx,cy);g.rotate(-0.78);
+    const tg=g.createLinearGradient(0,0,N*0.85,0);tg.addColorStop(0,w.tail);tg.addColorStop(1,'rgba(191,232,255,0)');
+    g.fillStyle=tg;g.beginPath();g.moveTo(0,-r*0.95);g.lineTo(N*0.85,-r*1.7);g.lineTo(N*0.85,r*1.7);g.lineTo(0,r*0.95);g.fill();g.restore();}
+  const ring=(a0,a1)=>{g.save();g.translate(cx,cy);g.rotate(-0.38);g.strokeStyle=w.a;g.globalAlpha=0.9;
+    g.lineWidth=N*0.05;g.beginPath();g.ellipse(0,0,r*1.75,r*0.48,0,a0,a1);g.stroke();
+    g.strokeStyle=w.c;g.lineWidth=N*0.018;g.beginPath();g.ellipse(0,0,r*1.62,r*0.42,0,a0,a1);g.stroke();g.restore();};
+  if(w.ring)ring(Math.PI,Math.PI*2);
+  g.save();g.beginPath();g.arc(cx,cy,r,0,7);g.clip();
+  const bg=g.createRadialGradient(cx-r*0.38,cy-r*0.4,r*0.08,cx,cy,r);
+  bg.addColorStop(0,w.a);bg.addColorStop(0.55,w.c);bg.addColorStop(1,w.b);g.fillStyle=bg;g.fillRect(0,0,N,N);
+  if(w.bands){g.globalAlpha=0.22;g.fillStyle=w.b;const bh=2*r/w.bands;
+    for(let i=0;i<w.bands;i+=2)g.fillRect(cx-r,cy-r+i*bh+bh*0.3,2*r,bh*0.55);g.globalAlpha=1;}
+  if(w.craters){g.globalAlpha=0.2;g.fillStyle=w.b;
+    [[-0.3,-0.1,0.2],[0.25,0.3,0.14],[0.1,-0.45,0.11],[-0.15,0.45,0.1]].forEach(c=>{g.beginPath();g.arc(cx+c[0]*r,cy+c[1]*r,c[2]*r,0,7);g.fill();});
+    g.globalAlpha=1;}
+  if(w.cont){g.fillStyle=w.cont;[[-0.3,-0.2,0.32,0.22],[0.3,0.25,0.26,0.3],[0.05,-0.55,0.2,0.1]].forEach(c=>{
+    g.beginPath();g.ellipse(cx+c[0]*r,cy+c[1]*r,c[2]*r,c[3]*r,0.4,0,7);g.fill();});}
+  if(w.spot){g.fillStyle=w.spot;g.beginPath();g.ellipse(cx+r*0.28,cy+r*0.28,r*0.26,r*0.17,0,0,7);g.fill();}
+  const sh=g.createRadialGradient(cx-r*0.45,cy-r*0.45,r*0.6,cx-r*0.2,cy-r*0.2,r*1.5);
+  sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,10,.55)');g.fillStyle=sh;g.fillRect(0,0,N,N);
+  g.restore();
+  if(w.ring)ring(0,Math.PI);
+  return PLP[w.id]=cv.toDataURL();
+}
+const placeName=w=>{const n=w.name.replace(/^the /,'');return n.charAt(0).toUpperCase()+n.slice(1);};
+function picker(){
+  hush();factNow=null;busy=false;drag=null;intro=true;
+  if(scene!==SCENE.FLY)scene=SCENE.CRAFT;
+  const n=Math.min(St.trip,TRIPS.length);
+  let h='';for(let k=0;k<n;k++){const w=WORLDS[k+1];
+    h+='<button class="bi-pl pe" data-t="'+k+'"><img src="'+planetPic(w)+'" alt=""><span>'+placeName(w)+'</span></button>';}
+  ui.innerHTML='<div class="end bi-kit">'+
+    '<div class="end-t win bi-endt">WHERE TO? 🚀</div>'+
+    '<div class="bi-pf">Fly to anywhere you have been. Just for fun!</div>'+
+    '<div class="bi-pls">'+h+'</div>'+
+    '<button id="biPkBack" class="cta pe bi-sm">↩ BACK</button></div>';
+  ui.querySelectorAll('.bi-pl').forEach(b=>b.onclick=()=>{tapSound();intro=false;launch(+b.dataset.t);});
+  document.getElementById('biPkBack').onclick=()=>{tapSound();toBench();};
+  say('Where to? Tap a planet!');
+}
+/* Landing after a fun flight. First a REMEMBER? question about what he found
+   there (the planet's fact would give it away, so it comes after). */
+const FOUND=[...new Set(WORLDS.flatMap(w=>Object.keys(w.find||{})))];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+function funLand(){
+  const t=bonus.trip,got=WORLDS[t+1],ans=Object.keys(got.find||{});
+  const where=(got.scoop?'at ':'on ')+got.name;
+  let quiz='';
+  if(ans.length){
+    const right=ans[Math.floor(Math.random()*ans.length)];
+    // wrong choices that look nothing like the answers: no "Ring ice" next to "Ice"
+    const words=new Set(ans.flatMap(id=>ITEMS[id].name.toLowerCase().split(' ')));
+    const unlike=FOUND.filter(id=>ans.indexOf(id)<0&&!ITEMS[id].name.toLowerCase().split(' ').some(w=>words.has(w)));
+    const opts=shuffle([right].concat(shuffle(unlike).slice(0,2)));
+    quiz='<div class="bi-quiz"><div class="bi-qh"><span class="bi-rm">🧠 REMEMBER?</span> What did you '+(got.scoop?'scoop up ':'find ')+where+'?</div>'+
+      '<div class="newrow">'+opts.map(id=>'<button class="bi-qo pe" data-id="'+id+'" data-ok="'+(id===right?1:0)+'">'+
+        '<img src="'+thumb(id)+'" alt=""><span class="nm">'+ITEMS[id].name+'</span></button>').join('')+'</div></div>';
+  }
+  ui.innerHTML='<div class="end bi-kit">'+
+    '<div class="end-t win bi-endt">'+got.land+'</div>'+quiz+
+    '<div id="biFunFact" class="bi-pf"'+(quiz?' style="display:none"':'')+'>'+got.fact+'</div>'+
+    '<div class="end-s">💎 '+fly.picked+(fly.rescued?' &nbsp;🧑‍🚀 '+fly.rescued+' saved':'')+'</div>'+
+    '<button id="biAgain" class="cta go pe">🔁 FLY AGAIN</button>'+
+    '<div class="bi-two"><button id="biPick" class="cta pe bi-sm">🌍 SOMEWHERE ELSE</button>'+
+    '<button id="biBack" class="cta pe bi-sm">'+(won()?'🏆 WORKSHOP':'🔧 BUILD')+'</button></div></div>';
+  document.getElementById('biAgain').onclick=()=>{tapSound();launch(t);};
+  document.getElementById('biPick').onclick=()=>{tapSound();picker();};
+  document.getElementById('biBack').onclick=()=>{tapSound();toBench();};
+  const ff=document.getElementById('biFunFact');
+  if(!quiz){say(got.land.replace(/!$/,'')+'! '+got.fact);return;}
+  say(got.land.replace(/!$/,'')+'! Remember? What did you '+(got.scoop?'scoop up ':'find ')+where+'?');
+  let wrong=0;
+  ui.querySelectorAll('.bi-qo').forEach(b=>b.onclick=()=>{
+    if(b.disabled)return;
+    if(b.dataset.ok==='1'){
+      ui.querySelectorAll('.bi-qo').forEach(x=>{x.disabled=true;x.classList.remove('bi-hint');});b.classList.add('yes');
+      popSound();
+      if(!wrong){St.brain=(St.brain||0)+1;save();brainPop('🧠 YOU REMEMBERED!');}
+      const names=ans.map(id=>ITEMS[id].name.toLowerCase()).join(' and ');
+      ui.querySelector('.bi-qh').innerHTML='✅ Yes! You found <b>'+names+'</b> '+where+'!';
+      ff.style.display='';
+      say('Yes! You found '+names+' '+where+'! '+got.fact);
+    }else{
+      wrong++;b.disabled=true;b.classList.add('nope');nopeSound();
+      const ok=ui.querySelector('.bi-qo[data-ok="1"]');if(ok)ok.classList.add('bi-hint');
+      say('Not that one. Try again!');
+    }
+  });
 }
 /* CHAPTER 2. Ship 1 stays at Neptune; ship 2 starts from an empty bench with
    a supply rocket's worth of new stuff. The hammer and solar panel come too. */
@@ -807,11 +1020,11 @@ function crashed(){
     '<div class="endbar"><i style="width:'+pct+'%"></i></div>'+
     '<button id="biRetry" class="cta go pe">↻ TRY AGAIN</button>'+
     '<button id="biBench" class="cta pe" style="font-size:16px;padding:11px 22px">🔧 WORKSHOP</button></div>';
-  document.getElementById('biRetry').onclick=()=>launch();
+  document.getElementById('biRetry').onclick=()=>again();
   document.getElementById('biBench').onclick=()=>{tapSound();toBench();};
 }
 function toBench(){
-  hush();intro=false;
+  hush();intro=false;bonus=null;
   if(St.phase==='land')St.phase='build';
   if(St.phase==='build'&&!recipe())St.phase='ready';
   save();
@@ -829,14 +1042,14 @@ function enter(){
   toBench();
 }
 function leave(){
-  hush();busy=false;drag=null;
+  hush();busy=false;drag=null;bonus=null;intro=false;
   if(keep){Object.assign(ship,keep.ship);({level,flyMode,chosenPower,chosenGadget,totalCrystals,hiScore,hiCombo,hiLevel}=keep);keep=null;}
   ALT=null;showStart();
 }
 function status(){
   const s=load();if(!s)return {started:false,label:null};
   const ch=s.ch||1;
-  if(s.phase==='done')return {started:true,label:ch===1?'Ship 2 is waiting! 🚀':'You made it home! 🏆'};
+  if(s.phase==='done')return {started:true,label:ch===1?'Ship 2 is waiting! 🚀':'You won the game! 🏆'};
   const d=WORLDS[Math.min(WORLDS.length-1,s.trip+1)];
   return {started:s.trip>0||s.step>0,label:(s.trip>0||s.step>0)?(ch>1?'Ship 2: next stop ':'Next stop: ')+d.name+'!':null};
 }
@@ -928,10 +1141,65 @@ css.textContent=`
 @media (max-height:620px){.bi-kit .bi-endt{font-size:34px}.bi-kit .bi-pf{font-size:15px}}
 @media (max-height:520px){.bi-kit .newp{width:62px}.bi-kit .newp .art,.bi-kit .newp img{width:48px;height:48px}
   .bi-kit .bi-endt{font-size:30px}.bi-kit .bi-pf{font-size:14px}}
+.slot .qm{display:none}
+.slot.q{border-color:var(--yel);background:rgba(255,210,63,.13)}
+.slot.q img{opacity:0}
+.slot.q .qm{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;color:var(--yel);
+  font-size:calc(var(--s)*.56);font-weight:700;text-shadow:0 3px 0 #0F2C5E;animation:biq 1.9s ease-in-out infinite;pointer-events:none}
+@keyframes biq{0%,100%{transform:scale(1)}50%{transform:scale(1.12) rotate(-7deg)}}
+.slot.peek img{animation:bisnap .3s cubic-bezier(.2,1.6,.4,1)}
+.bi-rm{display:inline-block;background:var(--yel);color:#1B2A34;border-radius:999px;padding:1px 9px 2px;font-size:.74em;
+  font-weight:700;letter-spacing:.5px;margin-right:3px;vertical-align:2px;-webkit-text-stroke:0;text-shadow:none}
+.bi-q{display:flex;align-items:center;gap:8px;margin:-1px 2px 9px;text-align:left;font-size:clamp(14px,3.8vw,17px);font-weight:500;
+  line-height:1.25;color:#fff;background:rgba(8,24,60,.5);border-radius:14px;padding:6px 6px 6px 11px}
+.bi-q span{flex:1}
+.bi-q .say{border:none;background:#E6ECF8;border-radius:999px;width:34px;height:34px;font-size:16px;cursor:pointer;flex:0 0 auto}
+.bi-brain{position:fixed;z-index:60;background:var(--yel);color:#1B2A34;font-weight:700;font-size:clamp(18px,5vw,26px);
+  padding:8px 18px;border-radius:999px;box-shadow:0 5px 0 #B07D00,0 10px 24px rgba(0,0,0,.5);pointer-events:none;white-space:nowrap;
+  animation:bibrain 1.9s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes bibrain{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}15%{transform:translate(-50%,-50%) scale(1.15);opacity:1}
+  25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-60%)}100%{transform:translate(-50%,-110%);opacity:0}}
+.bi-chip{position:absolute;top:6px;z-index:3;border:none;border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;font-size:15px;
+  color:#fff;background:rgba(10,19,48,.78);box-shadow:0 3px 0 rgba(0,0,0,.35);letter-spacing:.5px}
+.bi-bc{left:8px}
+.bi-fa{right:8px;background:#E0322A;box-shadow:0 4px 0 #8A1410;cursor:pointer}
+.bi-sm{font-size:16px;padding:11px 22px}
+.end .bi-two{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.bi-pls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;width:min(92vw,430px)}
+.bi-pl{border:none;border-radius:18px;background:#1C2E55;box-shadow:0 5px 0 #0C1630;padding:6px 4px 8px;color:#fff;font:inherit;
+  font-weight:700;font-size:14px;cursor:pointer;letter-spacing:.3px}
+.bi-pl img{width:min(84px,21vw);height:min(84px,21vw);display:block;margin:0 auto 2px}
+.bi-pl:active{transform:translateY(3px);box-shadow:0 2px 0 #0C1630}
+.bi-quiz{display:flex;flex-direction:column;align-items:center;gap:8px}
+.bi-qh{color:#fff;font-size:clamp(17px,4.6vw,22px);font-weight:600;text-align:center;padding:0 12px;text-shadow:0 2px 0 #0a1330}
+.bi-qh b{color:var(--yel)}
+.bi-qo{position:relative;width:96px;border:none;border-radius:18px;padding:6px 4px 7px;background:#1C2E55;cursor:pointer;
+  box-shadow:0 5px 0 #0C1630;font:inherit;transition:opacity .2s}
+.bi-qo img{width:80px;height:80px;display:block;margin:0 auto}
+.bi-qo .nm{display:block;color:#C3D3EF;font-size:13px;font-weight:600}
+.bi-qo.nope{opacity:.3;animation:bishake .36s}
+.bi-qo.yes{box-shadow:0 5px 0 #0C1630,0 0 0 4px var(--grn),0 0 22px rgba(54,212,106,.8);animation:bipop .5s cubic-bezier(.2,1.6,.4,1)}
+.bi-qo.bi-hint{animation:biwig 1.7s ease-in-out infinite;box-shadow:0 5px 0 #0C1630,0 0 0 3px var(--yel)}
+.bi-conf{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.bi-conf i{position:absolute;top:-24px;width:11px;height:15px;border-radius:2px;animation:biconf linear infinite}
+@keyframes biconf{from{transform:translateY(0) rotate(0)}to{transform:translateY(110vh) rotate(760deg)}}
+.bi-win>*:not(.bi-conf){position:relative;z-index:1}
+.bi-cup{font-size:clamp(64px,18vw,104px);line-height:1;animation:bicup 1.3s ease-in-out infinite alternate;
+  filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}
+@keyframes bicup{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-10px) rotate(6deg)}}
+.bi-gold{color:var(--yel)!important}
+.bi-stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.bi-stats span{background:rgba(10,19,48,.8);color:#fff;font-weight:700;font-size:16px;border-radius:999px;padding:6px 13px}
+@media (max-height:620px){.bi-qo{width:80px}.bi-qo img{width:62px;height:62px}.bi-pl img{width:min(64px,19vw);height:min(64px,19vw)}}
 .bi-pf{color:#fff;font-size:clamp(16px,4.4vw,21px);font-weight:500;max-width:540px;text-align:center;line-height:1.3;
   text-shadow:0 2px 0 #0a1330}
 @media (min-aspect-ratio:5/4){.bi-main{flex-direction:row}.bi-ship{flex:1 1 50%}
   .bi-side{flex:0 1 min(56%,580px);justify-content:center;padding-top:0}}
+/* short phones (iPhone SE): a REMEMBER? clue makes the card taller, so the bin
+   tiles shrink to fit five across and the ship gives up a little room */
+@media (max-height:620px){:root{--t:50px;--s:58px}.bi-ship{min-height:84px}.bt .nm{font-size:10px}
+  .bi-q{font-size:13.5px;padding:4px 4px 4px 9px;margin-bottom:6px}.bi-q .say{width:28px;height:28px;font-size:14px}
+  .bi-ct{margin-bottom:4px}.bi-bin{margin-top:7px}}
 @media (max-height:470px){:root{--t:50px;--s:54px}.bi-bl,.bi-sub{display:none}.bi-ct{font-size:16px;margin-bottom:3px}
   .bi-bin{margin-top:6px}.bi-dots{margin-top:3px}.bi-where{font-size:17px}.bt .nm{font-size:10px}}
 `;
@@ -939,7 +1207,7 @@ document.head.appendChild(css);
 
 window.BuildIt={enter,leave,status,preview,reset(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}St=null;},
   // for the headless checks in tools/
-  test:{state:()=>St,ch2Start:CH2_START,bench:(y)=>{if(y!==undefined){benchYaw=y;spinV=0;benchDrag={x:0,id:-1};}else benchDrag=null;return {yaw:benchYaw,box:shipBox};},trips:TRIPS,items:ITEMS,worlds:WORLDS,startBin:START_BIN,thumb,make:()=>{const r=recipe();
+  test:{state:()=>St,ask:ASK,picker,launch,ch2Start:CH2_START,bench:(y)=>{if(y!==undefined){benchYaw=y;spinV=0;benchDrag={x:0,id:-1};}else benchDrag=null;return {yaw:benchYaw,box:shipBox};},trips:TRIPS,items:ITEMS,worlds:WORLDS,startBin:START_BIN,thumb,make:()=>{const r=recipe();
     if(!r||busy)return false;r.ins.forEach((id,i)=>{filled[i]=id;});busy=true;make();return true;}}};
 if(scene===SCENE.START)showStart();
 })();

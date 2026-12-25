@@ -39,6 +39,26 @@ every part yourself:
   Neptune diamond). It flies on past Neptune: Pluto (nitrogen ice), a comet
   (comet dust), an alien planet (glow crystal, bouncy goo), then home to
   Earth. Ship 1 stays finished; saves from before chapter 2 carry straight on.
+- **REMEMBER?** 16 recipes come back as memory tests: ones he has made
+  before, or ones that use something a planet's fact told him about (the ice
+  in the Moon's craters, the rust that makes Mars red, Pluto's nitrogen
+  heart). The slots show "?" and a clue is read aloud; he has to recall what
+  goes in and find it in his bin. Any "?" takes a piece that belongs. Two
+  wrong tries, or 12 seconds stuck, and the faded pieces come back one at a
+  time. Getting it with no help scores a brain point (🧠, shown on the bench).
+- **Fly again.** Any trip already made can be flown again just for fun, from
+  the 🚀 FLY button on the bench or FLY IT AGAIN on a landing screen. Fun
+  flights change nothing saved. Landing asks "what did you find here?" with
+  three picture choices before the planet's fact is shown. A crash on any
+  flight offers TRY AGAIN on the same flight; nothing is ever lost.
+- **Winning.** Reaching Earth at the end of ship 2 shows YOU WON THE GAME
+  with a trophy and confetti, and the game stays won: the workshop and start
+  page say so and offer FLY AGAIN. Starting over is only the small link on
+  the start page, behind a question.
+
+The Original now saves its level, unlocks and ship in the browser
+(`sf-orig-v1`), and winning level 20 says YOU WON THE GAME and keeps him on
+level 20 instead of sending him back to level 1.
 
 Build It plugs into the Original through a single `ALT` hook object in
 `index.html` that is `null` whenever the Original is being played.

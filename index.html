@@ -2137,7 +2137,7 @@ function plateSprite(yaw,ss){
    SCENES
    ======================================================================= */
 const SHOW_PAD=false;   // the green baseplate. Flip to bring it back.
-const BUILD_ID='b44';
+const BUILD_ID='b45';
 const SCENE={BUILD:0,LOADOUT:1,FLY:2,START:3,CRAFT:4};
 let scene=SCENE.START;
 /* Build It (buildit.js) flies through this same flight code. While it runs,
@@ -2818,6 +2818,28 @@ const missionGoal=lv=>flyMode==='easy'
    side of the screen when he panics -- nothing spawns in the outer lane, so
    the edges are somewhere to hide rather than somewhere to die. */
 let flyMode='easy';                             // 'easy' | 'normal'
+/* The original game remembers how far he got, so closing the page never sends
+   him back to level 1. Build It swaps these settings while it runs, so only
+   the original game saves them. */
+const ORIG_KEY='sf-orig-v1';
+function origSave(){if(ALT)return;
+  try{localStorage.setItem(ORIG_KEY,JSON.stringify({v:1,level,unlockPoints,totalCrystals,hiScore,hiCombo,hiLevel,
+    chosenPower,chosenGadget,flyMode,ship}));}catch(e){}}
+(function origLoad(){try{
+  const s=JSON.parse(localStorage.getItem(ORIG_KEY)||'null');if(!s||s.v!==1)return;
+  const ok=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
+  if(ok(s.level,1,MAX_LEVEL))level=s.level;
+  if(ok(s.unlockPoints,0,999))unlockPoints=s.unlockPoints;
+  if(ok(s.totalCrystals,0,1e9))totalCrystals=s.totalCrystals;
+  if(ok(s.hiScore,0,1e9))hiScore=s.hiScore;
+  if(ok(s.hiCombo,0,1e9))hiCombo=s.hiCombo;
+  if(ok(s.hiLevel,0,MAX_LEVEL))hiLevel=s.hiLevel;
+  if(POWERS.some(p=>p.id===s.chosenPower))chosenPower=s.chosenPower;
+  if(GADGETS.some(g=>g.id===s.chosenGadget))chosenGadget=s.chosenGadget;
+  if(s.flyMode==='easy'||s.flyMode==='normal')flyMode=s.flyMode;
+  if(s.ship)for(const sl of SLOTS){const v=s.ship[sl.key];
+    if(ok(v,sl.key==='theme'?0:-1,sl.list.length-1))ship[sl.key]=v;}
+}catch(e){}})();
 const DIFF=(lv,m)=>{
  const e=(m||flyMode)==='easy';
  return{
@@ -2865,7 +2887,7 @@ function startMission(){
   gMax:3,gSinceGem:0,gFlash:0,
   powers:[],magnet:0,freeze:0,scythe:0,scytheId:0,scytheR:98,scytheDmg:2,od:0,eBolts:[],
   spitEvery:DIFF(level).spitEvery};
- if(ALT)ALT.tune(fly);
+ if(ALT)ALT.tune(fly);else origSave();
  buildFlyUI();launchSound();
 }
 let touchSteer=0;
@@ -3247,9 +3269,11 @@ function loseMission(){if(fly.over)return;fly.over=true;fly.win=false;fly.overT=
 function afterMission(){
  if(ALT){ALT.after();return;}
  if(fly.win){
-   if(level>=MAX_LEVEL){scene=SCENE.BUILD;level=1;unlockPoints=Math.max(unlockPoints,MAX_LEVEL);activeSlot=0;buildUI();return;}
+   // he won: he stays a winner on the last level, it no longer sends him back to level 1
+   if(level>=MAX_LEVEL){scene=SCENE.BUILD;unlockPoints=Math.max(unlockPoints,MAX_LEVEL);activeSlot=0;origSave();buildUI();return;}
    level++;unlockPoints++;
  }
+ origSave();
  scene=SCENE.BUILD;activeSlot=0;buildUI();
 }
 function nextUnlockPreview(){const nx=unlockPoints+1;
@@ -3418,7 +3442,7 @@ function endUI(){
  let body='';
  if(win){
    const nu=done?[]:unlockedNext().slice(0,4);
-   body='<div class="end-t win">'+(done?'YOU WON! 🏆':'LEVEL CLEAR!')+'</div>'+
+   body='<div class="end-t win">'+(done?'YOU WON THE GAME! 🏆':'LEVEL CLEAR!')+'</div>'+
      '<div class="end-s">'+g+' '+fly.picked+' gems'+(fly.rescued?' &nbsp;🧑‍🚀 '+fly.rescued+' saved':'')+'</div>'+
      (nu.length?'<div class="lo-h" style="margin-top:6px">NEW PARTS UNLOCKED!</div><div class="newrow">'+
        nu.map(u=>'<div class="newp"><span class="art">'+(u.sl.key==='theme'
@@ -3426,7 +3450,7 @@ function endUI(){
              .map(c=>'<span style="background:'+c+'"></span>').join('')+'</span>'
          : '<img src="'+partThumb(u.sl.key,u.i)+'" alt="">')+'</span>'+
          '<span class="nm">'+u.it.name+'</span></div>').join('')+'</div>':'')+
-     '<button id="endGo" class="cta go pe">'+(done?'▶ PLAY AGAIN':'▶ KEEP GOING')+'</button>';
+     '<button id="endGo" class="cta go pe">'+(done?'🚀 KEEP FLYING':'▶ KEEP GOING')+'</button>';
  }else{
    const pct=Math.round(100*Math.min(1,fly.picked/Math.max(1,fly.goal)));
    body='<div class="end-t lose">'+(pct>=60?'SO CLOSE!':'OOPS!')+'</div>'+
@@ -3609,7 +3633,8 @@ function showStart(){
    '<div class="logo">⚡ STAR <em>FORGE</em></div>'+
    '<div class="modes">'+
     '<button id="mOrig" class="mode pe"><span class="art">'+img('orig')+'</span>'+
-      '<span class="mt">STAR FORGE <em>ORIGINAL</em></span><span class="ms">Pick parts, build, fly!</span></button>'+
+      '<span class="mt">STAR FORGE <em>ORIGINAL</em></span><span class="ms">'+
+      (level>1?'Level '+level+(hiLevel>=MAX_LEVEL?' · you won! 🏆':' · keep going!'):'Pick parts, build, fly!')+'</span></button>'+
     '<button id="mBuild" class="mode bi pe"><span class="tag">NEW</span><span class="art">'+img('bi')+'</span>'+
       '<span class="mt">STAR FORGE <em>BUILD IT</em></span><span class="ms">'+
       (bi&&bi.label?bi.label:'Make every part yourself!')+'</span></button>'+
